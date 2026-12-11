@@ -1,12 +1,14 @@
 #!/bin/bash
-# Attach mockup images to Jira tickets, one list per feature.
+# Put a ticket's files in Google Drive and link each one on the Jira ticket, one list per feature.
 #
-#   bash attach-mockups.sh <list.tsv>            attach every file the list names
-#   bash attach-mockups.sh <list.tsv> --dry-run  show what would be attached, send nothing
+#   bash attach-mockups.sh <list.tsv>            upload every file the list names
+#   bash attach-mockups.sh <list.tsv> --dry-run  show each file and its Drive folder, send nothing
 #
-# Each line of the list is: TICKET-KEY <tab> /full/path/to/image.png
-# build-list.sh writes it. A file already attached to a ticket under the same name is
-# skipped, so the script is safe to run twice.
+# Each line of the list is: TICKET-KEY <tab> /full/path/to/file
+# build-list.sh writes it. Each file goes to the ticket's Drive folder and gets a link under
+# the ticket's Attachments → Weblinks; nothing goes into Jira's own file storage. A file
+# already in the folder, or a link already on the ticket, is skipped, so the script is safe
+# to run twice.
 #
 # The Jira site comes from JIRA_SITE, for example JIRA_SITE=https://your-team.atlassian.net.
 #
@@ -293,9 +295,49 @@ who="$(jq -r '.displayName // empty' < "$REPLY_FILE" 2>/dev/null)"
 echo "Signed in to Jira as ${who:-$EMAIL}."
 [ "$BASE" = "$GATEWAY" ] && echo "(Through Atlassian's API gateway, because the token was made with scopes.)"
 
-attached=0
-skipped=0
+linked=0
+link_there=0
 failed=0
+# jira_link <issue id> <key> <Drive file id> <name>: the file's link under the ticket's
+# Attachments → Weblinks, in the form Matt's migration uses (title = file name, the Drive view
+# URL, link ID system=jira-drive-attachments&driveFileId=<id>), so his tools see one link per
+# file. A link to the same URL is left as it is; a new link counts only once it reads back.
+jira_link() {
+  local route="$BASE/rest/api/3/issue/$1/remotelink" url="https://drive.google.com/file/d/$3/view"
+  local code link_id
+  code="$(curl -s -o "$REPLY_FILE" -w '%{http_code}' -u "$EMAIL:$TOKEN" "$route")"
+  if [ "$code" != "200" ]; then
+    failed=$((failed + 1))
+    echo "  $2  FAILED ($code)  could not read the ticket's links for $4"
+    return
+  fi
+  if jq -e --arg u "$url" 'any(.[]; .object.url == $u)' < "$REPLY_FILE" >/dev/null 2>&1; then
+    link_there=$((link_there + 1))
+    echo "  $2  link already there  $4"
+    return
+  fi
+  code="$(curl -s -o "$REPLY_FILE" -w '%{http_code}' -u "$EMAIL:$TOKEN" -X POST -H 'Content-Type: application/json' \
+    --data "$(jq -n --arg g "system=jira-drive-attachments&driveFileId=$3" --arg u "$url" --arg t "$4" \
+      '{globalId: $g, object: {url: $u, title: $t}}')" \
+    "$route")"
+  link_id="$(jq -r '.id // empty' < "$REPLY_FILE" 2>/dev/null)"
+  if { [ "$code" != "200" ] && [ "$code" != "201" ]; } || [ -z "$link_id" ]; then
+    failed=$((failed + 1))
+    echo "  $2  FAILED ($code)  Jira refused the link for $4"
+    return
+  fi
+  code="$(curl -s -o "$REPLY_FILE" -w '%{http_code}' -u "$EMAIL:$TOKEN" "$route/$link_id")"
+  if [ "$code" != "200" ] \
+    || [ "$(jq -r '.object.url // empty' < "$REPLY_FILE")" != "$url" ] \
+    || [ "$(jq -r '.object.title // empty' < "$REPLY_FILE")" != "$4" ]; then
+    failed=$((failed + 1))
+    echo "  $2  FAILED ($code)  the new link for $4 did not read back"
+    return
+  fi
+  linked=$((linked + 1))
+  echo "  $2  linked  $4"
+}
+
 drive_folder "$DRIVE_ROOT" "${SITE#https://}"
 SITE_FOLDER="$FOLDER_ID"
 for key in $(cut -f1 "$LIST" | sort -u); do
@@ -312,27 +354,11 @@ for key in $(cut -f1 "$LIST" | sort -u); do
   drive_folder "$SITE_FOLDER" "$project"
   drive_folder "$FOLDER_ID" "$issue_id--$key"
   ISSUE_FOLDER="$FOLDER_ID"
-  have="$(curl -s -u "$EMAIL:$TOKEN" "$BASE/rest/api/3/issue/$key?fields=attachment" | jq -r '.fields.attachment[]?.filename' 2>/dev/null)"
   while IFS= read -r file; do
     drive_put "$file" "$ISSUE_FOLDER" "$key"
-    name="$(basename "$file")"
-    if echo "$have" | grep -qxF "$name"; then
-      skipped=$((skipped + 1))
-      continue
-    fi
-    code="$(curl -s -o /dev/null -w '%{http_code}' -u "$EMAIL:$TOKEN" \
-      -H "X-Atlassian-Token: no-check" \
-      -F "file=@$file;type=image/png" \
-      "$BASE/rest/api/3/issue/$key/attachments")"
-    if [ "$code" = "200" ]; then
-      attached=$((attached + 1))
-      echo "  $key  attached  $name"
-    else
-      failed=$((failed + 1))
-      echo "  $key  FAILED ($code)  $name"
-    fi
+    jira_link "$issue_id" "$key" "$DRIVE_FILE_ID" "$DRIVE_FILE_NAME"
   done < <(grep "^$key	" "$LIST" | cut -f2)
 done
 
-echo "Done: $uploaded uploaded to Drive, $in_drive already in Drive; $attached attached, $skipped already there, $failed failed."
+echo "Done: $uploaded uploaded to Drive, $in_drive already in Drive; $linked linked, $link_there links already there, $failed failed."
 [ "$failed" -eq 0 ]
