@@ -113,6 +113,8 @@ Two ways to automate a code ticket. `/tld-partial-auto` chains write-tests → b
 
 `/tld-autoland` is the third way, and the only one that ends at *merged* instead of at a gate. It wraps `/tld-full-auto` with the landing steps and takes a batch of standalone tickets: `/tld-autoland AS-31 AS-32 AS-33`. Because there is no merge gate, the gate moves to the door — a ticket needs the `auto-land` label to get in, protected surfaces (migrations, auth, RLS, secrets, seed, billing, CI config) are refused on both the ticket text and the real diff, and nothing merges unless CI is positively green. Anything that goes sideways parks that one ticket with its work committed and pushed, then the run moves on. Reserve it for bug fixes you would approve without reading; everything else belongs on the `/tld-full-auto` → `/tld-pr` path.
 
+**Pictures for visible changes.** A ticket whose files sit under the campaign's frontend, landing or mobile folder gets pictures; any other ticket gets none. `/tld-setup` takes the before screenshots on the running app before any code changes. Right after the ticket's commit, `/tld-commit` (commit and progress) or `/tld-pr` takes the after screenshots of the same pages and renders a storyboard of each screen. They are saved in `ticket-pictures/<KEY>/` inside the repo's git folder, which every worktree shares and nothing commits, and go to the ticket's Google Drive folder through `/attach-mockups`: the skill dry-runs the upload and prints the command, and you run it.
+
 ### Tips
 - Type the option number (1–N depending on the block) at any "What's next?" prompt to proceed
 - `/tld-save-point` in a new conversation replaces the old /compact paste
