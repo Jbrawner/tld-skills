@@ -3,7 +3,8 @@ name: tld-setup
 description: |
   Start the next TLD ticket: find it (or take a ticket key as the argument), pull it from the
   tracker, mark it In Progress, load the relevant files, and print the context needed before writing
-  tests. Use when the user says "tld-setup", "set up next ticket", "start the next ticket". Always
+  tests. A ticket that changes something visible also gets its before screenshots here, before any
+  code changes. Use when the user says "tld-setup", "set up next ticket", "start the next ticket". Always
   the first step of any ticket.
 ---
 
@@ -121,6 +122,31 @@ Never write to `.tld/campaign.md` at any point — this skill does not touch the
 
 Read any files explicitly referenced in the ticket description (pattern refs, existing tests, source files being ported). Use the Test Commands and Stack sections of the campaign file for test-command hints — these values come from campaign, not the ticket.
 
+### 7a. Before pictures (visible changes only)
+
+Matt's bot builds the team presentation from the pictures on each ticket. A ticket that changes something visible gets a before screenshot now, before any code changes; `/tld-commit` and `/tld-pr` add the after screenshot and the storyboard once the ticket is committed, and upload all three.
+
+**1. Is it a visible change?** Read `Frontend directory`, `Landing directory` and, when the campaign has the line, `Mobile directory` from `.tld/campaign.md` → Stack. The ticket is a visible change when any path in its "Files to Create/Modify" sits under one of those folders; a blank field matches nothing. Any other ticket is not a visible change: take no pictures and skip the rest of this step.
+
+**2. The pictures folder.** `$(git rev-parse --git-common-dir)/ticket-pictures/<KEY>/`. It sits inside git, so nothing in it is ever committed, and every worktree of the repo shares it, so the later steps find it wherever they run. If it already holds this ticket's before pictures (a resumed ticket), keep them, take none, and go to step 8.
+
+**3. The old code must still be in place.** If any file the ticket lists already has uncommitted changes (`git status --porcelain`), the running app no longer shows the old behavior. Take no picture and say so in the output: a before picture taken now would not be genuine.
+
+**4. Which screens.** One screenshot per screen the ticket changes, read from its description, AC and files (the page a changed file renders, the screen an AC names); usually one. Give each screen a slug, lowercase words joined by hyphens that name the screen or feature, such as `reagent-search`. The slug is fixed here: the after screenshot and the storyboard reuse it. Write one line per screen to `screens.tsv` in the pictures folder: the slug, a tab, and the page path, such as `/inventory/search`, so the after screenshot is taken on the same page.
+
+**5. The running app.** Find the dev server for the folder the ticket touches: its configuration in `.claude/launch.json` (the one whose name or arguments name that folder) gives the port, and a repo served through portless has its `<name>.localhost:1355` route for this worktree in `~/.portless/routes.json`. Check it answers with `curl -s -o /dev/null -w '%{http_code}' <url>`, then that the page's `<title>` is this app's. If it does not answer, the app is not running: take no pictures, and say so in the output with the command that starts it (that configuration's `runtimeExecutable` and `runtimeArgs`, or the folder's `npm run dev`) and the next step, `/tld-setup <KEY>` again once it is up. Never start or restart the server yourself; the user's running environment is theirs. Never skip this silently.
+
+**6. Take the pictures** with the product repo's own Playwright (`node_modules/.bin/playwright` at the top or in the folder the ticket touches), at 1440 × 900:
+
+```bash
+P="$(git rev-parse --git-common-dir)/ticket-pictures/<KEY>"; mkdir -p "$P"
+<folder>/node_modules/.bin/playwright screenshot --viewport-size "1440, 900" "<app url><page path>" "$P/<KEY>-before-<slug>-1440.png"
+```
+
+A screen that needs a signed-in user is captured with the sign-in state the project's own Playwright setup saves, passed as `--load-storage <file>`; never type a password. With no saved state, or no Playwright in the repo, take none for that screen and say why. Then open each PNG and look at it: it must be 1440 × 900 and show the named screen, not an error page or a sign-in form. A picture that shows anything else is deleted and reported, never kept.
+
+Every picture is real app pixels from the running app; never a mockup, a drawing or an edited image.
+
 ### 8. Manual-QA classification (setup-time)
 
 **Manual-QA ticket** — classify as this if ANY of:
@@ -185,12 +211,16 @@ Present the full ticket context directly in the conversation. Structure your out
 
 ### Notes
 {any gotchas or special instructions from the ticket description}
+
+### Before pictures
+{"Not a visible change — no pictures." or, for a visible change, each saved file's path; or why none was taken (app not running, files already changed, no sign-in state, no Playwright) and the exact command that fixes it}
 ```
 
 Then tell the user:
 - Which ticket was selected and why (position in milestone Order, or "you specified it" for Mode A)
 - Summary of what it involves
 - Dependencies confirmed clear
+- For a visible change with a before picture missing: that it is missing, why, and that it has to be taken before `/tld-write-tests` starts, since the old code is gone after that
 - Render a compact recommendation block from the ticket's `labels` array. Extract the value after `model:` from any `model:*` label (expected: `opus`, `sonnet`, `haiku`) and the value after `effort:` from any `effort:*` label (expected: `low`, `medium`, `high`). Then:
   - Output a single line in the form **Recommended:** model `{model}` · effort `{effort}` — using `·` as the separator. Omit the `model `{model}`` portion if there is no `model:*` label; omit the `effort `{effort}`` portion if there is no `effort:*` label; if neither label is present, omit the entire line (and the warning line below) — do NOT render a placeholder.
   - Directly below that line, ONLY if a `model:*` label is present AND the currently running Claude Code model's family does not match the recommendation, add a warning line in the form: ⚠️ Current model is `{current}` — run `/model {recommended}` to match. Determine the current family by reading the environment preamble (which names the model like "Opus 4.8", "Sonnet 4.6", or "Haiku 4.5") and mapping that family to `opus` / `sonnet` / `haiku` (lowercase) for comparison. If the current family matches the `model:*` value, omit the warning line entirely. If there is no `model:*` label, omit the warning line entirely (never compare effort — effort is display-only and has no Claude Code runtime setting).

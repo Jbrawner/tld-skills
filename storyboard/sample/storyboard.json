@@ -1,0 +1,23 @@
+{
+  "key": "DEMO-1",
+  "title": "Sample: the demo item search shows how many items match and gains a Clear button",
+  "slug": "demo-search",
+  "before_commit": "sample-before",
+  "after_commit": "sample-after",
+  "pr": "",
+  "before": {
+    "image": "DEMO-1-before-demo-search-1440.png",
+    "heading": "no count, no way to clear",
+    "caption": "The search lists its matches but not how many there are, and clearing it means deleting the text by hand."
+  },
+  "after": {
+    "image": "DEMO-1-after-demo-search-1440-sample-after.png",
+    "heading": "a match count and a Clear button",
+    "caption": "A line under the search says how many items match, and Clear empties the search in one click."
+  },
+  "unchanged": "The search box, the three result rows, their order and their shelf details are the same.",
+  "sources": [
+    "storyboard/sample/demo-page.html",
+    "storyboard/README.md"
+  ]
+}

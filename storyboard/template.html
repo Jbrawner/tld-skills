@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{KEY}} storyboard</title>
+<!--
+  The storyboard layout, filled in by render.sh. Every field in double braces is
+  replaced with escaped text from the values file; the two images arrive as data URIs.
+  Headings, captions and notes sit around the screenshots, never on top of them.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    width: 1600px;
+    padding: 8px 8px 16px;
+    background: #fafafa;
+    color: #222;
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  h1 { font-size: 26px; line-height: 1.3; margin: 4px 0 12px; }
+  .meta { font-size: 16px; color: #666; margin: 0 0 18px; }
+  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .panel { background: #fff; border: 1px solid #e3e3e3; border-radius: 10px; padding: 16px 16px 24px; }
+  .panel h2 { font-size: 21px; margin: 8px 0 16px; }
+  .shot { background: #f0f0f0; padding: 0; }
+  .shot img { display: block; width: 100%; height: auto; border: 1px solid #ddd; }
+  .caption { font-size: 17px; line-height: 1.5; margin: 18px 0 10px; }
+  .source { font-size: 15px; color: #777; margin: 0; }
+  .notes { margin-top: 18px; background: #f3f3f3; border-radius: 10px; padding: 24px 16px; }
+  .unchanged { font-size: 17px; line-height: 1.5; margin: 0 0 14px; }
+  .refs, .genuine { font-size: 15px; line-height: 1.5; color: #777; margin: 0 0 6px; }
+</style>
+</head>
+<body>
+  <h1>{{KEY}} — {{TITLE}}</h1>
+  <p class="meta">{{META}}</p>
+
+  <div class="panels">
+    <section class="panel">
+      <h2>Before: {{BEFORE_HEADING}}</h2>
+      <div class="shot"><img src="{{BEFORE_IMAGE}}" alt="Before screenshot"></div>
+      <p class="caption">{{BEFORE_CAPTION}}</p>
+      <p class="source">{{BEFORE_SOURCE}}</p>
+    </section>
+    <section class="panel">
+      <h2>After: {{AFTER_HEADING}}</h2>
+      <div class="shot"><img src="{{AFTER_IMAGE}}" alt="After screenshot"></div>
+      <p class="caption">{{AFTER_CAPTION}}</p>
+      <p class="source">{{AFTER_SOURCE}}</p>
+    </section>
+  </div>
+
+  <section class="notes">
+    <p class="unchanged"><strong>What stayed the same:</strong> {{UNCHANGED}}</p>
+    <p class="refs"><strong>Sources:</strong> {{SOURCES}}</p>
+    <p class="genuine">Both screenshots are genuine app pixels, captured at 1440 × 900 and scaled to fit this page. Every label and caption sits outside the app.</p>
+  </section>
+</body>
+</html>
