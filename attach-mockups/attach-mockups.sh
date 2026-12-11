@@ -15,9 +15,17 @@
 # JIRA_API_TOKEN if set, otherwise from your macOS Keychain item "jira-attach-mockups",
 # otherwise you are asked for it (hidden) and offered a Keychain save for next time.
 # The token never leaves this machine except to Jira.
+#
+# Google sign-in: each run gets a fresh Drive token for contact@2ndfoundry.com from the
+# Google Cloud CLI (sign in once beforehand with
+# gcloud auth login contact@2ndfoundry.com --enable-gdrive-access) and checks that Drive
+# answers as that account before anything is sent. The token stays in memory: it is never
+# printed, never saved, and reaches curl through a pipe rather than its command line.
 
 set -u
 KEYCHAIN_ITEM="jira-attach-mockups"
+GOOGLE_ACCOUNT="contact@2ndfoundry.com"
+GOOGLE_LOGIN="gcloud auth login $GOOGLE_ACCOUNT --enable-gdrive-access"
 REPLY_FILE="$(mktemp)"
 trap 'rm -f "$REPLY_FILE"' EXIT
 
@@ -51,6 +59,37 @@ if [ "$DRY_RUN" = "yes" ]; then
   done
   exit 0
 fi
+
+# Google sign-in, before Jira and before any upload. The token is fetched with HTTP logging
+# forced off and gcloud's own messages dropped, so nothing it prints can carry the token.
+if ! command -v gcloud >/dev/null 2>&1; then
+  echo "The Google Cloud CLI (gcloud) is not installed. Nothing was sent."
+  echo "Install it (brew install --cask google-cloud-sdk), then run: $GOOGLE_LOGIN"
+  exit 1
+fi
+GOOGLE_TOKEN="$(CLOUDSDK_CORE_LOG_HTTP=false gcloud auth print-access-token "$GOOGLE_ACCOUNT" 2>/dev/null)"
+if [ -z "$GOOGLE_TOKEN" ]; then
+  echo "Google is not signed in as $GOOGLE_ACCOUNT. Nothing was sent."
+  echo "Run: $GOOGLE_LOGIN"
+  exit 1
+fi
+# Every Drive call goes through gcurl, which hands curl the token through a pipe.
+gcurl() {
+  curl -s -H @<(printf 'Authorization: Bearer %s\n' "$GOOGLE_TOKEN") "$@"
+}
+code="$(gcurl -o "$REPLY_FILE" -w '%{http_code}' "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)")"
+drive_email="$(jq -r '.user.emailAddress // empty' < "$REPLY_FILE" 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+if [ "$code" != "200" ] || [ -z "$drive_email" ]; then
+  echo "Google Drive refused the sign-in for $GOOGLE_ACCOUNT ($code). Nothing was sent."
+  echo "Sign in again with Drive access: $GOOGLE_LOGIN"
+  exit 1
+fi
+if [ "$drive_email" != "$GOOGLE_ACCOUNT" ]; then
+  echo "Google Drive is signed in as $drive_email, not $GOOGLE_ACCOUNT. Nothing was sent."
+  echo "Run: $GOOGLE_LOGIN"
+  exit 1
+fi
+echo "Signed in to Google Drive as $GOOGLE_ACCOUNT."
 
 SITE="${JIRA_SITE:-}"
 if [ -z "$SITE" ]; then
