@@ -143,7 +143,15 @@ P="$(git rev-parse --git-common-dir)/ticket-pictures/<KEY>"; mkdir -p "$P"
 <folder>/node_modules/.bin/playwright screenshot --viewport-size "1440, 900" "<app url><page path>" "$P/<KEY>-before-<slug>-1440.png"
 ```
 
-A screen that needs a signed-in user is captured with the sign-in state the project's own Playwright setup saves, passed as `--load-storage <file>`; never type a password. With no saved state, or no Playwright in the repo, take none for that screen and say why. Then open each PNG and look at it: it must be 1440 × 900 and show the named screen, not an error page or a sign-in form. A picture that shows anything else is deleted and reported, never kept.
+A screen that needs a signed-in user is captured with the sign-in file `e2e/.auth/pictures.json` inside the folder whose Playwright takes the picture (lab-inventory: `frontend/e2e/.auth/pictures.json`), added to the screenshot command as `--load-storage <folder>/e2e/.auth/pictures.json`. That folder's own `pictures:sign-in` script saves the file, signed in as the project's seeded local test user, so the skill never types a password:
+
+| What you find | What to do |
+|---|---|
+| The sign-in file is missing, or a picture taken with it shows the sign-in page | Run the script once, in that folder, with the app URL part 5 checked: `(cd <folder> && npm run pictures:sign-in -- "<app url>")`. Then take the picture again. The URL must be on this machine (`localhost`, `127.0.0.1` or a `.localhost` name); for any other host, run nothing and take no picture. |
+| The folder's `package.json` has no `pictures:sign-in` script | Take no picture of that screen. Say in the output that the project needs a `pictures:sign-in` script in `<folder>/package.json` that saves `e2e/.auth/pictures.json`. |
+| The picture still shows the sign-in page after the script ran | Delete it and report it, with the script's last lines of output. |
+
+With no Playwright in the repo, take none and say why. Then open each PNG and look at it: it must be 1440 × 900 and show the named screen, not an error page or a sign-in form. A picture that shows anything else is deleted and reported, never kept.
 
 Every picture is real app pixels from the running app; never a mockup, a drawing or an edited image.
 
@@ -213,7 +221,7 @@ Present the full ticket context directly in the conversation. Structure your out
 {any gotchas or special instructions from the ticket description}
 
 ### Before pictures
-{"Not a visible change — no pictures." or, for a visible change, each saved file's path; or why none was taken (app not running, files already changed, no sign-in state, no Playwright) and the exact command that fixes it}
+{"Not a visible change — no pictures." or, for a visible change, each saved file's path; or why none was taken (app not running, files already changed, no `pictures:sign-in` script in the named folder, no Playwright) and the exact command that fixes it}
 ```
 
 Then tell the user:
