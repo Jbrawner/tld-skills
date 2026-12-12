@@ -28,12 +28,12 @@ A JSON file next to the screenshots. Screenshot paths are read relative to it.
 | `title` | The ticket title. |
 | `slug` | Lowercase words joined by hyphens, the same one every file name of the ticket uses, such as `reagent-search`. |
 | `before_commit` | The short commit the before screenshot was taken on. |
-| `after_commit` | The short commit the after screenshot was taken on: the ticket's own commit. |
+| `after_commit` | Optional. The short commit the after screenshot was taken on, when it was taken after the ticket's commit. Leave it out or `""` when the after screenshot was taken on the verified change, before its commit: the picture then reads "After: verified change". |
 | `pr` | The PR number, when there is one. Leave it out or `""` when there is none. |
 | `before.image` | The before screenshot: `<KEY>-before-<slug>-1440.png`. |
 | `before.heading` | A few words after "Before:" saying what the screen shows. |
 | `before.caption` | One or two sentences under the screenshot. |
-| `after.image` | The after screenshot: `<KEY>-after-<slug>-1440-<short commit>.png`. |
+| `after.image` | The after screenshot: `<KEY>-after-<slug>-1440.png`, or `<KEY>-after-<slug>-1440-<short commit>.png` when it was taken after a commit. |
 | `after.heading` | A few words after "After:". |
 | `after.caption` | One or two sentences under the screenshot. |
 | `unchanged` | What stayed the same. |
@@ -44,8 +44,8 @@ A JSON file next to the screenshots. Screenshot paths are read relative to it.
 | Part | Where it comes from |
 |---|---|
 | Ticket key and title | `key`, `title` |
-| Before and after commits, and the PR when there is one | `before_commit`, `after_commit`, `pr` |
-| Before and After panels, each with a heading, the screenshot, a caption and the commit it shows | `before`, `after` and the commits |
+| The before commit, the after commit or "verified change" when there is none, and the PR when there is one | `before_commit`, `after_commit`, `pr` |
+| Before and After panels, each with a heading, the screenshot, a caption and the commit it shows, or "the verified change" for an after screenshot with no commit | `before`, `after` and the commits |
 | What stayed the same | `unchanged` |
 | Sources | `sources` |
 | The line saying the screenshots are genuine and every label sits outside the app | The template itself, so no values file can drop it |
