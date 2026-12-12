@@ -173,7 +173,7 @@ All [N] tests passing
 [resolved from .tld/campaign.md Commit format Pattern, with the ticket ID and title substituted in, and ` — TLD verified` appended]
 
 ### Pictures
-[visible change: "After the commit (commit and progress only): after screenshots of [screens], a storyboard each, and the upload list for /attach-mockups, dry-run here, real upload yours to run." — or "Not a visible change: no pictures."]
+[visible change: "After the commit (commit and progress only): after screenshots of [screens], a storyboard each, and the upload list for /attach-mockups, dry-run here, real upload yours to run." — or, when /tld-full-auto already took an after screenshot of every screen: "Already taken by /tld-full-auto: no new pictures; the upload list only, dry-run here, real upload yours to run." — or "Not a visible change: no pictures."]
 ```
 
 Then ask **how to land it.** Coming out of /tld-full-auto or /tld-run-test the ticket is already verified, so the usual answer is option 1: commit it and move it out of the working set in one step.
@@ -228,6 +228,8 @@ Matt's bot builds the team presentation from the pictures on each ticket. Right 
 **1. Is it a visible change?** The same test as `/tld-setup` step 7a: a file in the ticket's "Files to Create/Modify" or in its commit sits under the campaign's `Frontend directory`, `Landing directory` or, when the campaign has the line, `Mobile directory`. Not a visible change: take no pictures, upload nothing, and say so in step 8.
 
 **2. The pictures folder and its screens.** `P="$(cd "$(git rev-parse --git-common-dir)" && pwd)/ticket-pictures/<KEY>"`, the folder `/tld-setup` saved the before pictures in. Its `screens.tsv` gives each screen's slug and page path, one per line. With no `screens.tsv` (the ticket was set up before `/tld-setup` took pictures), choose the screens and slugs the way `/tld-setup` step 7a part 4 does and write the file now; those screens have no before picture.
+
+**Already taken by `/tld-full-auto`?** When `$P` already holds an after screenshot for every screen in `screens.tsv` (`<KEY>-after-<slug>-1440.png`, the name `/tld-full-auto` gives the ones it takes at its verified checkpoint), the after pictures and storyboards are done. Take no screenshots and render nothing: skip parts 3 and 4 and go straight to part 5, the upload dry run. When any screen in `screens.tsv` lacks an after screenshot (a ticket built without full-auto), carry on with part 3 as written.
 
 **3. After screenshots.** On the running app, the way `/tld-setup` step 7a parts 5 and 6 describe: the dev server for the folder the ticket touches, checked with curl and the page title; the repo's own Playwright at 1440 × 900; a saved sign-in state for a signed-in screen; every PNG looked at before it is kept. The app must be on this machine (`localhost`, `127.0.0.1` or a `.localhost` name); any other host is not the dev server, so take nothing from it. One screenshot per screen, at its page path, named for the commit just made:
 
@@ -320,7 +322,7 @@ Type **1**, **2**, or **3** to proceed.
 - Commit: [short-sha]
 - Files: [list]
 - Tracker: [TICKET-ID] → [pre-merge status]  (not Done — Done is set only after this branch merges)
-- Pictures: [the files step 6a saved and the dry-run result, then the real-upload command in a fenced bash block — or "Not a visible change: no pictures." — or why none was taken, with the command that fixes it]
+- Pictures: [the files step 6a saved, or "taken by /tld-full-auto" when it skipped to part 5, and the dry-run result, then the real-upload command in a fenced bash block — or "Not a visible change: no pictures." — or why none was taken, with the command that fixes it]
 - Next: /tld-setup [next-id]   (or /tld-gate [milestoneId] if the milestone just completed)
 ```
 

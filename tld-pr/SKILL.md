@@ -223,7 +223,7 @@ Show the user exactly what will happen:
 All [N] tests passing
 
 ### Pictures
-[a visible change this run commits: "After the commit: after screenshots of [screens]; once the PR is open, a storyboard each and the upload list for /attach-mockups, dry-run here, real upload yours to run." — or "Already landed by /tld-commit, pictures done there." — or "Not a visible change: no pictures."]
+[a visible change this run commits: "After the commit: after screenshots of [screens]; once the PR is open, a storyboard each and the upload list for /attach-mockups, dry-run here, real upload yours to run." — or, when /tld-full-auto already took an after screenshot of every screen: "Already taken by /tld-full-auto: no new pictures; once the PR is open, the upload list only, dry-run here, real upload yours to run." — or "Already landed by /tld-commit, pictures done there." — or "Not a visible change: no pictures."]
 
 ### Pull request
 - Title: [TICKET-ID] — [title]   [at a Story's end: [STORY-KEY] — [story title]]
@@ -272,7 +272,7 @@ Only after explicit user approval, in this order:
 
 1. **Commit (only if there is uncommitted ticket work):** stage just this ticket's files (`git add [specific files]` — only files related to this ticket, plus the changelog from step 7 if updated; never `git add -A`/`.`, never stage a pre-existing dirty path recorded in step 4). Commit using the `Pattern` from `.tld/campaign.md`'s Commit format section, ticket ID + title substituted, ` — TLD verified` appended. Include the campaign's `Co-author` trailer if non-empty; omit it if blank. Never `--amend`. If a pre-commit hook fails, fix the cause and make a NEW commit; do not bypass the hook.
 2. **Verify the commit succeeded** (or that the tree was already committed).
-3. **After screenshots (only for a ticket item 1 committed, when it is a visible change):** take them now, right after the ticket's commit and before any rebase, the way `/tld-commit` step 6a parts 1 to 3 describe, and note the before commit by part 4's rule at the same time. A ticket an earlier `/tld-commit` landed already has its pictures; leave them.
+3. **After screenshots (only for a ticket item 1 committed, when it is a visible change):** take them now, right after the ticket's commit and before any rebase, the way `/tld-commit` step 6a parts 1 to 3 describe, and note the before commit by part 4's rule at the same time. A ticket an earlier `/tld-commit` landed already has its pictures; leave them. When the ticket's pictures folder already holds an after screenshot for every screen in its `screens.tsv` (`/tld-full-auto` took them at its verified checkpoint, the check in `/tld-commit` step 6a part 2), take none here, and item 8 renders nothing.
 4. **Sync onto the latest {default} (only if step 3, Branch safety, recorded `{behind}` > 0):**
    a. `git rebase origin/{default}`.
    b. **Clean rebase** → continue to item 5.
@@ -282,7 +282,7 @@ Only after explicit user approval, in this order:
 5. **Move the ticket to the pre-merge status** via `save_issue`, and at a Story's end every ticket step 2b found landing with this PR. Resolve the status name per [docs/DONE_MEANS_MERGED.md](../docs/DONE_MEANS_MERGED.md) § The pre-merge status — never hardcode a name, and never fall back to Done when no pre-merge status exists (leave the ticket In Progress and say so). **Do not set a done-category status here under any circumstance:** this skill stops at an open PR, so no merge has been confirmed.
 6. **Push the feature branch** to its remote (`git push -u origin {branch}`). Never force-push.
 7. **Open the PR ready for review** with `gh pr create --base {default} --head {branch}`, title `[TICKET-ID] — [title]` (at a Story's end `[STORY-KEY] — [story title]`, and the body lists every ticket on the branch), and a body that summarizes what changed, lists the test results, links the ticket, and notes "TLD verified." Capture the PR URL. If the repo gates CI on a label (lab-inventory's `ci:run`), add it now: the branch is verified locally and this is the last push, so CI runs once. **Draft is only for work that is not finished**, and this skill runs on finished work. `ci:run` is a switch, not a one-shot: while it is on, every push re-runs the full suite. So if a fix has to follow (a red CI job, a review change), remove the label before that push (`gh pr edit <N> --remove-label ci:run`) and re-add it once the branch is done.
-8. **Storyboard and upload (the same ticket as item 3):** `/tld-commit` step 6a parts 4 and 5, with `pr` set to this PR's number. Step 11 shows the real-upload command.
+8. **Storyboard and upload (the same ticket as item 3):** `/tld-commit` step 6a parts 4 and 5, with `pr` set to this PR's number. When item 3 found every after screenshot already taken by `/tld-full-auto`, skip part 4 (its storyboards are done, without a PR number) and run part 5's upload dry run only. Step 11 shows the real-upload command.
 
 **Do NOT merge the PR.** Merging stays with the user — this skill always stops at an open PR. "Merge" is the user's word for that step; only `/tld-autoland`, and `/tld-hub` for lane PRs, merge.
 
@@ -305,7 +305,7 @@ Runtime state lives in the tracker. From the current ticket's milestone:
 - **Pushed:** [feature branch] → origin
 - **PR:** [PR URL]  (ready for review, `ci:run` on where the repo uses it — not merged)
 - **Tracker:** [TICKET-ID] → [pre-merge status]  (not Done — Done is set after the merge)
-- **Pictures:** [the files item 3 and item 8 saved and the dry-run result, then the real-upload command in a fenced bash block — or "Already landed by /tld-commit" — or "Not a visible change: no pictures." — or why none was taken, with the command that fixes it]
+- **Pictures:** [the files item 3 and item 8 saved, or "taken by /tld-full-auto" when item 8 ran the upload dry run only, and the dry-run result, then the real-upload command in a fenced bash block — or "Already landed by /tld-commit" — or "Not a visible change: no pictures." — or why none was taken, with the command that fixes it]
 - **Closes out:** merge the PR, then run `/tld-dashboard` to see it as ready-to-close, or `/tld-gate [milestoneId]` to mark it Done
 - **Next:** /tld-setup [next-id]   (or /tld-gate [milestoneId] if the milestone just completed)
 
