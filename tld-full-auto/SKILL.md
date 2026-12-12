@@ -200,7 +200,7 @@ Follow `/tld-commit` step 6a parts 1 to 5: the visible-change test, the pictures
 |---|---|
 | After screenshot | Named `<KEY>-after-<slug>-1440.png`. The code is verified but not committed, so the name carries no commit. |
 | Storyboard | `after_commit` is left out, so the picture reads "After: verified change". `before_commit` is the parent of the ticket's first commit when it has one (found the way `/tld-commit` step 6a part 4 finds it), otherwise `git rev-parse --short HEAD`: with nothing of the ticket committed yet, HEAD is the code the before picture shows. |
-| A later clean run of the same ticket | Replaces the after screenshots and storyboards, so they show the latest verified code. Before pictures are never replaced. |
+| A later clean run of the same ticket | Replaces the after screenshots and storyboards, so they show the latest verified code. Before pictures are never replaced. Part 2's "Already taken by `/tld-full-auto`?" check is for `/tld-commit` and `/tld-pr`; it does not apply here. |
 | Upload | The dry run only. The real-upload command goes in the report for the user to run; full-auto never uploads. |
 
 Missing pictures never stop the run. A ticket with no visible change, an app that is not running, or a screen with no before picture gets none for that case, and the report's Pictures row says why; for an app that is not running, it gives the command that starts it. Never start or restart the dev server.
