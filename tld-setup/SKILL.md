@@ -124,7 +124,7 @@ Read any files explicitly referenced in the ticket description (pattern refs, ex
 
 ### 7a. Before pictures (visible changes only)
 
-Matt's bot builds the team presentation from the pictures on each ticket. A ticket that changes something visible gets a before screenshot now, before any code changes; `/tld-commit` and `/tld-pr` add the after screenshot and the storyboard once the ticket is committed, and upload all three.
+Matt's bot builds the team presentation from the pictures on each ticket. A ticket that changes something visible gets a before screenshot now, before any code changes. `/tld-full-auto` adds the after screenshot and the storyboard at its verified checkpoint, before the commit; `/tld-commit` or `/tld-pr` adds them right after the commit for a ticket that did not run through full-auto. All three go to the ticket through `/attach-mockups`.
 
 **1. Is it a visible change?** Read `Frontend directory`, `Landing directory` and, when the campaign has the line, `Mobile directory` from `.tld/campaign.md` → Stack. The ticket is a visible change when any path in its "Files to Create/Modify" sits under one of those folders; a blank field matches nothing. Any other ticket is not a visible change: take no pictures and skip the rest of this step.
 

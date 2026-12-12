@@ -74,7 +74,14 @@ if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", slug):
     stop(f"slug must be lowercase words joined by hyphens, such as reagent-search, not {slug!r}.")
 title = text(values, "title")
 before_commit = text(values, "before_commit")
-after_commit = text(values, "after_commit")
+# after_commit is optional: an after screenshot taken on the verified change, before
+# its commit, has no commit yet.
+after_commit = values.get("after_commit")
+if after_commit is None:
+    after_commit = ""
+if not isinstance(after_commit, str):
+    stop("after_commit must be a string, or left out when the after screenshot was taken before the commit.")
+after_commit = after_commit.strip()
 unchanged = text(values, "unchanged")
 
 pr = values.get("pr", "")
@@ -107,7 +114,12 @@ def screenshot(name):
 before_uri, before_heading, before_caption = screenshot("before")
 after_uri, after_heading, after_caption = screenshot("after")
 
-meta = f"Before: commit {before_commit} · After: commit {after_commit}"
+if after_commit:
+    meta = f"Before: commit {before_commit} · After: commit {after_commit}"
+    after_source = f"1440 × 900 screenshot of commit {after_commit}, taken right after the ticket's commit."
+else:
+    meta = f"Before: commit {before_commit} · After: verified change"
+    after_source = "1440 × 900 screenshot of the verified change, taken before its commit."
 if pr:
     meta += f" · PR #{pr}"
 
@@ -120,7 +132,7 @@ fields = {
     "BEFORE_SOURCE": f"1440 × 900 screenshot of commit {before_commit}, taken before any code changed.",
     "AFTER_HEADING": after_heading,
     "AFTER_CAPTION": after_caption,
-    "AFTER_SOURCE": f"1440 × 900 screenshot of commit {after_commit}, taken right after the ticket's commit.",
+    "AFTER_SOURCE": after_source,
     "UNCHANGED": unchanged,
     "SOURCES": " · ".join(s.strip() for s in sources),
 }

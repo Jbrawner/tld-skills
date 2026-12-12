@@ -70,10 +70,11 @@ A ticket that changes something visible carries before, after and storyboard pic
 | Picture | Taken by | When | File name |
 |---|---|---|---|
 | Before | `/tld-setup` | Before any code changes | `<KEY>-before-<slug>-1440.png` |
-| After | `/tld-commit` (commit and progress) or `/tld-pr` | Right after the ticket's commit | `<KEY>-after-<slug>-1440-<short commit>.png` |
-| Storyboard | The same skill, from the two above | Right after the after picture | `<KEY>-storyboard-<slug>.png` |
+| After | `/tld-full-auto` | When the ticket is verified, before its commit | `<KEY>-after-<slug>-1440.png` |
+| After, for a ticket that did not run full-auto | `/tld-commit` (commit and progress) or `/tld-pr` | Right after the ticket's commit | `<KEY>-after-<slug>-1440-<short commit>.png` |
+| Storyboard | The skill that took the after picture, from the before and after pictures | Right after the after picture | `<KEY>-storyboard-<slug>.png` |
 
-`<slug>` names the screen in lowercase hyphenated words. It is fixed at setup, so the after picture is taken on the same page. Screenshots are 1440 × 900 pixels of the running app, taken with the codebase's own Playwright; a skill that finds the app not running says so with the command that starts it, and never starts it itself. The pictures are saved in `ticket-pictures/<KEY>/` inside the repo's git folder, where every worktree finds them and nothing is committed. The upload to the ticket's Google Drive folder goes through `/attach-mockups`: the skill dry-runs it and prints the command, you run it, and a rerun adds no duplicates.
+`<slug>` names the screen in lowercase hyphenated words. It is fixed at setup, so the after picture is taken on the same page. When `/tld-full-auto` already took the after pictures, `/tld-commit` and `/tld-pr` take none and render nothing: they go straight to the upload. Screenshots are 1440 × 900 pixels of the running app, taken with the codebase's own Playwright; a skill that finds the app not running says so with the command that starts it, and never starts it itself. The pictures are saved in `ticket-pictures/<KEY>/` inside the repo's git folder, where every worktree finds them and nothing is committed. The upload to the ticket's Google Drive folder goes through `/attach-mockups`: the skill dry-runs it and prints the command, you run it, and a rerun adds no duplicates.
 
 ---
 

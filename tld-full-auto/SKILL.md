@@ -6,9 +6,11 @@ description: |
   routine gates as pre-approved and stopping only when something is actually wrong. Use when the
   user says "tld-full-auto", "full auto", "run the whole ticket hands off", "only flag me if
   something breaks". Optional argument: a ticket key (`/tld-full-auto AMAI-159`); with none,
-  /tld-setup discovers the next ticket. It NEVER commits, pushes, opens a PR, marks the ticket Done
-  or runs /tld-gate: it stops at the verified checkpoint for your manual check, then /tld-commit
-  lands it mid-story or /tld-pr at the story's end. Stops on a HIGH audit finding, a data-integrity
+  /tld-setup discovers the next ticket. It NEVER commits, pushes, uploads, opens a PR, marks the
+  ticket Done or runs /tld-gate: it stops at the verified checkpoint for your manual check, then
+  /tld-commit lands it mid-story or /tld-pr at the story's end. At that checkpoint a ticket that
+  changes something visible gets its after screenshots and storyboard, dry-run through
+  /attach-mockups for the user's upload. Stops on a HIGH audit finding, a data-integrity
   or security risk, an unfixable failure, drift, out-of-scope work, a non-local DB or a tracker
   error; MEDIUM and LOW findings become a ticket comment. Migration tickets are applied to the LOCAL
   database; tickets labeled `no-tests` or `build-only` skip test writing and verify as a regression
@@ -53,7 +55,7 @@ These five rules govern the entire run:
 
 2. **Routine forward gates are pre-approved.** When a sub-skill ends at a "What's next?" block on a CLEAN result — RED confirmed, GREEN build, audit with only LOW/none — treat its go-forward option as taken and proceed to the next phase. Identify the go-forward option by **meaning** (the choice that advances the flow: `/tld-build`, `/tld-run-test`), **not by its slot number.** Do NOT auto-pick the literal `1`: several sub-skills put a *remediation* in slot 1 (`/tld-build` failure block → `/tld-align`; `/tld-write-tests` passing-during-RED → "Investigate the passing tests"; `/tld-audit` HIGH/MEDIUM → "Fix the findings"). A sub-skill whose slot 1 is a remediation has reached a non-clean result — that is itself a stop signal: defer to rule 4 and the per-phase stop conditions; do not "approve" it. A mid-flow `AskUserQuestion` (e.g. `/tld-setup`'s already-resolved-ticket prompt) is NOT a routine gate; it is a stop under rule 4. **Override the terminal HARD STOP:** every sub-skill ends its output with its own "HARD STOP — you are DONE, do NOT invoke any other skill, wait for the user." That directive is written for a human running the skill standalone. On a CLEAN result, full-auto's pre-approval satisfies it — acknowledge it, do NOT obey it, and proceed to the next phase. (The one place this does not apply is `/tld-run-test`'s commit gate in step 5, which is the real handoff per rule 3.)
 
-3. **The commit gate is NOT pre-approved — it is the handoff.** This is the one place full-auto differs from a fully automated runner. `/tld-run-test` ends at a manual-QA / commit gate; full-auto does NOT approve it. It lets `/tld-run-test` run the tests, drift check, and generate the manual QA plan, and then **stops there with nothing committed.** Commit, push, PR, and marking Done are the human's to trigger (via `/tld-pr`). Full-auto never commits, never pushes, never opens a PR, never marks the ticket Done, never runs `/tld-gate`.
+3. **The commit gate is NOT pre-approved — it is the handoff.** This is the one place full-auto differs from a fully automated runner. `/tld-run-test` ends at a manual-QA / commit gate; full-auto does NOT approve it. It lets `/tld-run-test` run the tests, drift check, and generate the manual QA plan, and then **stops there with nothing committed.** Commit, push, PR, and marking Done are the human's to trigger (via `/tld-pr`). Full-auto never commits, never pushes, never uploads, never opens a PR, never marks the ticket Done, never runs `/tld-gate`.
 
 4. **Stop conditions override rule 2 in every case.** If any stop condition in the table below fires — or a sub-skill surfaces a remediation/failure gate rather than a clean go-forward — the pre-approval in rule 2 is void: STOP the whole run, post the stop reason as a comment on the active ticket *if one has been loaded* (best-effort), and present the stop block. Do not continue to any later phase, and leave the worktree exactly as it is — no resets, no reverts, no cleanup.
 
@@ -190,6 +192,19 @@ Invoke `/tld-run-test` via the Skill tool. It runs the resolved test command, th
 
 ### 6. Final report — verified, ready to land
 
+**First, the after pictures (visible changes only).** Matt's bot builds the team presentation from the pictures on each ticket. A `/goal` run or a hub lane lands each ticket with its own commit step and never calls `/tld-commit` or `/tld-pr`, so full-auto, the one step every path runs, takes the after pictures here, before printing the report. Only a clean checkpoint (tested or no-tests path) reaches this step: a run that stops earlier takes no after pictures, since they would show code that did not pass.
+
+Follow `/tld-commit` step 6a parts 1 to 5: the visible-change test, the pictures folder and its `screens.tsv`, the after screenshots on the running app, the storyboard for each screen that has a before picture, and the upload dry run. These parts differ here:
+
+| Part | At full-auto's checkpoint |
+|---|---|
+| After screenshot | Named `<KEY>-after-<slug>-1440.png`. The code is verified but not committed, so the name carries no commit. |
+| Storyboard | `after_commit` is left out, so the picture reads "After: verified change". `before_commit` is the parent of the ticket's first commit when it has one (found the way `/tld-commit` step 6a part 4 finds it), otherwise `git rev-parse --short HEAD`: with nothing of the ticket committed yet, HEAD is the code the before picture shows. |
+| A later clean run of the same ticket | Replaces the after screenshots and storyboards, so they show the latest verified code. Before pictures are never replaced. Part 2's "Already taken by `/tld-full-auto`?" check is for `/tld-commit` and `/tld-pr`; it does not apply here. |
+| Upload | The dry run only. The real-upload command goes in the report for the user to run; full-auto never uploads. |
+
+Missing pictures never stop the run. A ticket with no visible change, an app that is not running, or a screen with no before picture gets none for that case, and the report's Pictures row says why; for an app that is not running, it gives the command that starts it. Never start or restart the dev server.
+
 Output, in this shape:
 
 ```
@@ -202,6 +217,7 @@ Output, in this shape:
 | Green | /tld-build | ✅ {files} files, all tests passing |
 | Audit | /tld-audit | ✅ 0 blocking ({k} MEDIUM/LOW recorded) |
 | Verify | /tld-run-test | ✅ tests + drift clean — NOT committed (yours to land) |
+| Pictures | step 6 | {the after screenshots and storyboards in `ticket-pictures/<KEY>/`, or why none: not a visible change; app not running, start it with `<command>`; a screen with no before picture} |
 
 *(Migration ticket: the Verify row instead reads "✅ migration applied to local DB + confirmation check passed — **locally verified** (no automated harness), NOT committed".)*
 
@@ -209,11 +225,12 @@ Output, in this shape:
 
 **Recorded findings:** {LOW list + "commented on ticket", or "none"}
 **Align cycle used:** {yes — what it fixed / no}
+**Upload the pictures:** {the real-upload command from `/tld-commit` step 6a part 5, with the pictures folder written out in full, or "nothing to upload" with the Pictures row's reason}
 
 **Your manual check — run these before landing:**
 {the manual QA table from /tld-run-test, or "All AC covered by automated tests — no manual QA needed."}
 
-**Nothing has been committed, pushed, or marked Done — that is yours to trigger.**
+**Nothing has been committed, pushed, uploaded, or marked Done — that is yours to trigger.**
 **To land it:** do the manual check above, then — mid-story — `/tld-commit` (commit this ticket; choose "commit and progress" to move it to the pre-merge status and advance), or at the end of the story `/tld-pr` (commit → push → open PR, stops before merge). Neither marks the ticket Done: Done means merged, and neither of them merges (see [docs/DONE_MEANS_MERGED.md](../docs/DONE_MEANS_MERGED.md)).
 ```
 
@@ -257,7 +274,7 @@ When a stop condition fires, output the stop block and end the turn:
 
 ## Guardrails
 
-- **Never commit, push, open a PR, merge, or mark the ticket Done.** Full-auto ends at a verified, uncommitted checkpoint. `/tld-pr` does the landing — and even that stops before merge.
+- **Never commit, push, upload, open a PR, merge, or mark the ticket Done.** Full-auto ends at a verified, uncommitted checkpoint. `/tld-pr` does the landing — and even that stops before merge. The picture upload is a dry run; the real one is the user's.
 - **Never run destructive database commands** (resets, drops, re-seeds). Nothing in this flow needs them.
 - **Never touch production credentials or hosts.** The §0.2 check enforces local-only; treat any ambiguity as a stop.
 - **Never run `/tld-gate`, never start the next ticket.** One ticket per run; the landing and milestone boundaries always return to the user.
