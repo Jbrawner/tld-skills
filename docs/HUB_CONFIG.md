@@ -34,11 +34,11 @@ All eight must be present and filled. A missing file, a missing key or a blank v
 | Setting | What it holds | How the hub uses it |
 |---|---|---|
 | Lane prefix | How every lane session's title starts. Plain text matches the start of the title: `Lane` matches "Lane 1" to "Lane 4". A regex between slashes is for lanes named by subject: `/^[^:]*\blane\b[^:]*:/` matches "Web lane: upload fixes" and "Pre-tag lane 2: tag order" | `start` builds the lane map from the sessions whose title matches. The hub title must not match it. |
-| Stack ledger | The path, from the main checkout, of the file that says which worktree holds which local database stack, e.g. `.tld/stacks.md`. A repo without one writes `none:` and one line on how lanes share the stacks. | The stacks check reads its rows each tick. `close` relies on `/close-out` freeing a finished lane's row. |
+| Stack ledger | The path, from the main checkout, of the file that says which worktree holds which local database stack, e.g. `.tld/stacks.md`. A repo without one writes `none:` and one line on how lanes share the stacks. | The stacks check reads its rows on each full pass. `close` relies on `/close-out` freeing a finished lane's row. |
 | Required checks | The exact check names the default branch requires, comma-separated: the union of the ruleset's (`gh api repos/<owner>/<repo>/rules/branches/main`) and classic branch protection's (`gh api repos/<owner>/<repo>/branches/main/protection/required_status_checks`), since a repo can have both | `land` calls a PR green only when every one of these reads SUCCESS on the head commit. A check missing from the PR is not green. |
 | Merge command | The command that merges a green PR, with `<n>` for its number, e.g. `gh pr merge <n> --squash --delete-branch` | `land` runs it when auto-merge is off, or when the PR is already green. |
 | Auto-merge | `on` when the repository allows auto-merge and the user wants it used, else `off` | `on`: `land` sets auto-merge (squash) on the PR as soon as it is the open one in the queue. `off`: the hub merges on its own tick. |
-| Production pattern | An extended regex of every production identifier: project refs, hosts, environment names, prod tag formats | Added to the built-in safety pattern for the safety check. Copy it from the repo's `CLAUDE.md` and `~/.claude/CLAUDE.md`. |
+| Production pattern | An extended regex of every production identifier: project refs, hosts, environment names, prod tag formats | Added to the built-in safety pattern, which the watcher matches against every command a lane runs. Copy it from the repo's `CLAUDE.md` and `~/.claude/CLAUDE.md`. |
 | Paid-call budget | `0` (lanes ask before any paid model call), a number (that many calls per hub run, then ask), or `no ceiling:` plus where spending is allowed | `refill` puts the rule in every brief; each tick reports the count the lanes report. |
 | Notify rule | `built-in only`, or `built-in, plus:` and the extra events | The built-in events always notify (see below); this adds to them, never removes. |
 
@@ -57,7 +57,7 @@ The built-in notify events, which every hub sends as a push notification in the 
 |---|---|---|
 | Hub title | `TLD hub` | The title `start` gives the hub session. A lane sees the hub's messages labelled `From "<Hub title>"`, and `/tld-goal-handoff` names this title in the picks bullet, so set it before composing the lanes' goals. A wave whose goals name the older `TLD lane watch` sets this to `TLD lane watch`. |
 | CI label | none | When set, a lane's PR needs it for checks to run. `land` checks it is on the open PR and off any PR waiting in the queue. |
-| Stall minutes | `20` | Minutes of flat transcript bytes, while the lane's task is unfinished, before the hub looks into it. |
+| Stall minutes | `20` | Minutes with no activity in a lane, while its task is unfinished, before the watcher wakes the hub to look into it. A lane waiting on a long suite counts, so set it above the usual length of the longest suite. |
 
 ## Examples
 
