@@ -175,7 +175,7 @@ A tick is short by default and full only when it has to be:
 | Short | The watcher woke the hub with changes, or a lane's message did | Only the lanes and PRs named |
 | Full | `start`, BACKUP, or the user typed `/tld-hub tick` or asked for the state | Every lane, all ten checks |
 
-1. Load the config and `state.json`, then run the watcher with `--once` and add its lines to the ones that woke the hub. With no change in either, on a short tick, skip to step 5 and post nothing but one line.
+1. Load the config and `state.json`. With no `watch.json` in the state folder (a hub that started before the watcher), write it now from the lane map, and make this tick a full one. Then run the watcher with `--once` and add its lines to the ones that woke the hub. With no change in either, on a short tick, skip to step 5 and post nothing but one line.
 2. Run `CronList`. A `/tld-hub tick` or `/tld-lane-watch tick` heartbeat is from before the watcher: delete it (CronDelete). The hub never schedules a repeating tick.
 3. On a full tick, refresh `list_sessions`: a new session matching the prefix joins the map (by full id), and new side sessions join their lane's tree. Then, for each lane this tick reads, run `scan.py <transcript> <offset> <pattern>`.
 4. Run the checks the changes name (all ten on a full tick), then route.
