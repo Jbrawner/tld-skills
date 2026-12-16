@@ -6,8 +6,8 @@ description: |
   needed, move the ticket(s) to the pre-merge status, push the feature branch, open the PR, and stop
   before the merge. Use when the user says "tld-pr", "make a PR", "open a PR", "land it", "push and
   PR", typically after /tld-full-auto's verified checkpoint. A ticket with a visible change that
-  this run commits also gets its after screenshots and storyboard, dry-run through /attach-mockups
-  for the user's upload. Refuses mid-Story (points to /tld-commit). Never merges, never marks Done, refuses the default branch, never force-pushes.
+  this run commits also gets its after screenshots and storyboard, uploaded to the ticket.
+  Refuses mid-Story (points to /tld-commit). Never merges, never marks Done, refuses the default branch, never force-pushes.
 ---
 
 # TLD PR
@@ -223,7 +223,7 @@ Show the user exactly what will happen:
 All [N] tests passing
 
 ### Pictures
-[a visible change this run commits: "After the commit: after screenshots of [screens]; once the PR is open, a storyboard each and the upload list for /attach-mockups, dry-run here, real upload yours to run." — or, when /tld-full-auto already took an after screenshot of every screen: "Already taken by /tld-full-auto: no new pictures; once the PR is open, the upload list only, dry-run here, real upload yours to run." — or "Already landed by /tld-commit, pictures done there." — or "Not a visible change: no pictures."]
+[a visible change this run commits: "After the commit: after screenshots of [screens]; once the PR is open, a storyboard each, all uploaded to the ticket." — or, when /tld-full-auto already took an after screenshot of every screen: "Already taken by /tld-full-auto: no new pictures; once the PR is open, the upload only, which skips what is already there." — or "Already landed by /tld-commit, pictures done there." — or "Not a visible change: no pictures."]
 
 ### Pull request
 - Title: [TICKET-ID] — [title]   [at a Story's end: [STORY-KEY] — [story title]]
@@ -282,7 +282,7 @@ Only after explicit user approval, in this order:
 5. **Move the ticket to the pre-merge status** via `save_issue`, and at a Story's end every ticket step 2b found landing with this PR. Resolve the status name per [docs/DONE_MEANS_MERGED.md](../docs/DONE_MEANS_MERGED.md) § The pre-merge status — never hardcode a name, and never fall back to Done when no pre-merge status exists (leave the ticket In Progress and say so). **Do not set a done-category status here under any circumstance:** this skill stops at an open PR, so no merge has been confirmed.
 6. **Push the feature branch** to its remote (`git push -u origin {branch}`). Never force-push.
 7. **Open the PR ready for review** with `gh pr create --base {default} --head {branch}`, title `[TICKET-ID] — [title]` (at a Story's end `[STORY-KEY] — [story title]`, and the body lists every ticket on the branch), and a body that summarizes what changed, lists the test results, links the ticket, and notes "TLD verified." Capture the PR URL. If the repo gates CI on a label (lab-inventory's `ci:run`), add it now: the branch is verified locally and this is the last push, so CI runs once. **Draft is only for work that is not finished**, and this skill runs on finished work. `ci:run` is a switch, not a one-shot: while it is on, every push re-runs the full suite. So if a fix has to follow (a red CI job, a review change), remove the label before that push (`gh pr edit <N> --remove-label ci:run`) and re-add it once the branch is done.
-8. **Storyboard and upload (the same ticket as item 3):** `/tld-commit` step 6a parts 4 and 5, with `pr` set to this PR's number. When item 3 found every after screenshot already taken by `/tld-full-auto`, skip part 4 (its storyboards are done, without a PR number) and run part 5's upload dry run only. Step 11 shows the real-upload command.
+8. **Storyboard and upload (the same ticket as item 3):** `/tld-commit` step 6a parts 4 and 5, with `pr` set to this PR's number. When item 3 found every after screenshot already taken by `/tld-full-auto`, skip part 4 (its storyboards are done, without a PR number) and run part 5's upload only. Step 11 shows its result.
 
 **Do NOT merge the PR.** Merging stays with the user — this skill always stops at an open PR. "Merge" is the user's word for that step; only `/tld-autoland`, and `/tld-hub` for lane PRs, merge.
 
@@ -305,7 +305,7 @@ Runtime state lives in the tracker. From the current ticket's milestone:
 - **Pushed:** [feature branch] → origin
 - **PR:** [PR URL]  (ready for review, `ci:run` on where the repo uses it — not merged)
 - **Tracker:** [TICKET-ID] → [pre-merge status]  (not Done — Done is set after the merge)
-- **Pictures:** [the files item 3 and item 8 saved, or "taken by /tld-full-auto" when item 8 ran the upload dry run only, and the dry-run result, then the real-upload command in a fenced bash block — or "Already landed by /tld-commit" — or "Not a visible change: no pictures." — or why none was taken, with the command that fixes it]
+- **Pictures:** [the files item 3 and item 8 saved, or "taken by /tld-full-auto" when item 8 ran the upload only, and the upload's `Done:` line — or "Already landed by /tld-commit" — or "Not a visible change: no pictures." — or what is missing and why, with the command that fixes it]
 - **Closes out:** merge the PR, then run `/tld-dashboard` to see it as ready-to-close, or `/tld-gate [milestoneId]` to mark it Done
 - **Next:** /tld-setup [next-id]   (or /tld-gate [milestoneId] if the milestone just completed)
 

@@ -52,6 +52,24 @@ A JSON file next to the screenshots. Screenshot paths are read relative to it.
 
 Screenshots are genuine app pixels at 1440 × 900, taken with Playwright on the running app, never a mockup or a drawing. Headings, captions and notes sit around each screenshot; nothing is drawn on top of one.
 
+## The app for the screenshots
+
+`with-app.py` runs a command against this worktree's app and gives it the address in `APP_URL`. Run it from inside the product repo:
+
+```bash
+python3 ~/.claude/skills/storyboard/with-app.py <folder> [--config <name>] -- <command> [args...]
+```
+
+| Case | What it does |
+|---|---|
+| This worktree already runs the app | Uses it and leaves it running |
+| It does not | Starts the `.claude/launch.json` configuration that names `<folder>` on a free port (`PORT`), without a portless name, and stops it when the command ends, fails or is interrupted |
+| A helper the start script shares between worktrees (footballtactics-ai's local proxy) | Left running, since other worktrees may be using it |
+| A Supabase, database or Postgres URL in the app's settings is not on this machine | Starts nothing and says which setting |
+| The app does not answer within 4 minutes | Stops it and prints its last lines |
+
+Its exit code is the command's own.
+
 ## The sample
 
 `sample/` holds one complete input: `storyboard.json`, the demo page `demo-page.html`, and two screenshots of it. Render it into a scratch folder, with any repo's Playwright:

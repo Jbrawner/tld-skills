@@ -90,12 +90,34 @@ if [ -z "$GOOGLE_TOKEN" ]; then
   echo "Run: $GOOGLE_LOGIN"
   exit 1
 fi
-# Every Drive call goes through gcurl, which hands curl the token through a pipe.
-gcurl() {
+# Every Drive call hands curl the token through a pipe.
+gcurl_once() {
   curl -s -H @<(printf 'Authorization: Bearer %s\n' "$GOOGLE_TOKEN") "$@"
+}
+# gcurl is for calls that save the reply in REPLY_FILE and print the status code. gcloud's
+# sign-in shares one per-minute Drive limit with other gcloud users, so a call can be turned
+# away through no fault of this run. Drive did nothing with such a call, so it is safe to send
+# again after a wait. Any other answer is returned at once.
+drive_is_busy() {
+  [ "$1" = "429" ] || { [ "$1" = "403" ] && grep -qE '"(userR|r)ateLimitExceeded"' "$REPLY_FILE"; }
+}
+gcurl() {
+  local code wait
+  for wait in ${DRIVE_WAITS:-10 20 40 60 60} last; do
+    code="$(gcurl_once "$@")"
+    { [ "$wait" != "last" ] && drive_is_busy "$code"; } || break
+    echo "  Google Drive is busy. Trying again in $wait seconds." >&2
+    sleep "$wait"
+  done
+  printf '%s' "$code"
 }
 code="$(gcurl -o "$REPLY_FILE" -w '%{http_code}' "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)")"
 drive_email="$(jq -r '.user.emailAddress // empty' < "$REPLY_FILE" 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+if drive_is_busy "$code"; then
+  echo "Google Drive is still busy (its per-minute limit). The sign-in is fine. Nothing was sent."
+  echo "Run the same command again in a few minutes."
+  exit 1
+fi
 if [ "$code" != "200" ] || [ -z "$drive_email" ]; then
   echo "Google Drive refused the sign-in for $GOOGLE_ACCOUNT ($code). Nothing was sent."
   echo "Sign in again with Drive access: $GOOGLE_LOGIN"
@@ -159,7 +181,7 @@ drive_check() {
   got_size="$(jq -r '.size // empty' < "$REPLY_FILE")"
   got_sha="$(jq -r '.sha256Checksum // empty' < "$REPLY_FILE" | tr '[:upper:]' '[:lower:]')"
   # Drive leaves the checksum out for some files; then the bytes are read back and hashed here.
-  [ -z "$got_sha" ] && got_sha="$(gcurl "$DRIVE/files/$1?alt=media" | shasum -a 256 | cut -d' ' -f1)"
+  [ -z "$got_sha" ] && got_sha="$(gcurl_once "$DRIVE/files/$1?alt=media" | shasum -a 256 | cut -d' ' -f1)"
   if [ "$got_size" != "$2" ] || [ "$got_sha" != "$3" ]; then
     die "Drive's copy of $4 for $5 does not match the local file (size $got_size, expected $2; SHA-256 $got_sha, expected $3)."
   fi
@@ -194,7 +216,7 @@ drive_put() {
       continue
     fi
     # A resumable upload: Drive answers the first call with the address that takes the bytes.
-    code="$(gcurl -o /dev/null -D "$HEAD_FILE" -w '%{http_code}' -X POST \
+    code="$(gcurl -o "$REPLY_FILE" -D "$HEAD_FILE" -w '%{http_code}' -X POST \
       -H 'Content-Type: application/json; charset=UTF-8' \
       -H "X-Upload-Content-Type: $mime" -H "X-Upload-Content-Length: $size" \
       --data "$(jq -n --arg n "$candidate" --arg p "$parent" --arg t "$mime" '{name: $n, mimeType: $t, parents: [$p]}')" \
@@ -283,7 +305,9 @@ for base in "$SITE" "$GATEWAY"; do
 done
 if [ -z "$BASE" ]; then
   echo "Jira refused that email and token ($reply). Nothing was sent."
-  if [ "$IN_KEYCHAIN" = "yes" ]; then
+  # Only a refusal of the sign-in itself (401) means the token is bad. No network or a Jira
+  # outage keeps it, so one bad moment in an unattended run does not end every later upload.
+  if [ "$IN_KEYCHAIN" = "yes" ] && [ "$code" = "401" ]; then
     security delete-generic-password -s "$KEYCHAIN_ITEM" -a "$EMAIL" >/dev/null 2>&1 \
       && echo "Removed that token from your Keychain, so the next run asks for a new one."
   fi
