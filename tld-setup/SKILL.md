@@ -134,20 +134,22 @@ Matt's bot builds the team presentation from the pictures on each ticket. A tick
 
 **4. Which screens.** One screenshot per screen the ticket changes, read from its description, AC and files (the page a changed file renders, the screen an AC names); usually one. Give each screen a slug, lowercase words joined by hyphens that name the screen or feature, such as `reagent-search`. The slug is fixed here: the after screenshot and the storyboard reuse it. Write one line per screen to `screens.tsv` in the pictures folder: the slug, a tab, and the page path, such as `/inventory/search`, so the after screenshot is taken on the same page.
 
-**5. The running app.** Find the dev server for the folder the ticket touches: its configuration in `.claude/launch.json` (the one whose name or arguments name that folder) gives the port, and a repo served through portless has its `<name>.localhost:1355` route for this worktree in `~/.portless/routes.json`. Check it answers with `curl -s -o /dev/null -w '%{http_code}' <url>`, then that the page's `<title>` is this app's. If it does not answer, the app is not running: take no pictures, and say so in the output with the command that starts it (that configuration's `runtimeExecutable` and `runtimeArgs`, or the folder's `npm run dev`) and the next step, `/tld-setup <KEY>` again once it is up. Never start or restart the server yourself; the user's running environment is theirs. Never skip this silently.
+**5. The running app.** Every command in part 6 runs through `python3 ~/.claude/skills/storyboard/with-app.py <folder> -- <command>`, from the top of this worktree; `<folder>` is the campaign folder the ticket touches, and the command finds the app's address in `$APP_URL`. The script uses the app this worktree already runs and leaves it running. When none runs, it starts the worktree's own `.claude/launch.json` configuration on a free port and stops it when the command ends, so no dev server has to be up and the user's own servers are never touched. It refuses an app whose database is not on this machine. Run it with the same lane environment prefix the test commands use, when this worktree's lane has one. Give the call a 10-minute timeout: a first start can take a few minutes. Never start a dev server any other way. When the script stops with a message, take no pictures and put that message in the output; never skip this silently.
 
-**6. Take the pictures** with the product repo's own Playwright (`node_modules/.bin/playwright` at the top or in the folder the ticket touches), at 1440 × 900:
+**6. Take the pictures** with the product repo's own Playwright (`node_modules/.bin/playwright` at the top or in the folder the ticket touches), at 1440 × 900, every screen in one call so the app starts once:
 
 ```bash
 P="$(git rev-parse --git-common-dir)/ticket-pictures/<KEY>"; mkdir -p "$P"
-<folder>/node_modules/.bin/playwright screenshot --viewport-size "1440, 900" "<app url><page path>" "$P/<KEY>-before-<slug>-1440.png"
+python3 ~/.claude/skills/storyboard/with-app.py <folder> -- bash -c '
+<folder>/node_modules/.bin/playwright screenshot --viewport-size "1440, 900" --wait-for-timeout 3000 "$APP_URL<page path>" "$0/<KEY>-before-<slug>-1440.png"
+' "$P"
 ```
 
 A screen that needs a signed-in user is captured with the sign-in file `e2e/.auth/pictures.json` inside the folder whose Playwright takes the picture (lab-inventory: `frontend/e2e/.auth/pictures.json`), added to the screenshot command as `--load-storage <folder>/e2e/.auth/pictures.json`. That folder's own `pictures:sign-in` script saves the file, signed in as the project's seeded local test user, so the skill never types a password:
 
 | What you find | What to do |
 |---|---|
-| The sign-in file is missing, or a picture taken with it shows the sign-in page | Run the script once, in that folder, with the app URL part 5 checked: `(cd <folder> && npm run pictures:sign-in -- "<app url>")`. Then take the picture again. The URL must be on this machine (`localhost`, `127.0.0.1` or a `.localhost` name); for any other host, run nothing and take no picture. |
+| The screen needs a signed-in user | Run the script every time, in that folder, inside the same `with-app.py` call and before the screenshots: `(cd <folder> && npm run pictures:sign-in -- "$APP_URL") &&`. A saved sign-in works only on the address it was made on, and an app started for the pictures gets a new port each time. |
 | The folder's `package.json` has no `pictures:sign-in` script | Take no picture of that screen. Say in the output that the project needs a `pictures:sign-in` script in `<folder>/package.json` that saves `e2e/.auth/pictures.json`. |
 | The picture still shows the sign-in page after the script ran | Delete it and report it, with the script's last lines of output. |
 
@@ -221,7 +223,7 @@ Present the full ticket context directly in the conversation. Structure your out
 {any gotchas or special instructions from the ticket description}
 
 ### Before pictures
-{"Not a visible change — no pictures." or, for a visible change, each saved file's path; or why none was taken (app not running, files already changed, no `pictures:sign-in` script in the named folder, no Playwright) and the exact command that fixes it}
+{"Not a visible change — no pictures." or, for a visible change, each saved file's path; or why none was taken (`with-app.py`'s message, files already changed, no `pictures:sign-in` script in the named folder, no Playwright) and the exact command that fixes it}
 ```
 
 Then tell the user:

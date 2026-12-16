@@ -5,8 +5,8 @@ description: |
   "tld-commit", "commit the ticket", "finish the commit", "approve the commit". Re-runs the tests,
   then offers commit-and-progress (commit, move the ticket to the pre-merge status, surface the next
   ticket) or commit-only (a mid-ticket checkpoint). Pushes the feature branch after committing.
-  A ticket with a visible change then gets its after screenshots and storyboard, dry-run through
-  /attach-mockups for the user's upload. Never marks a ticket Done and never opens a PR; /tld-pr
+  A ticket with a visible change then gets its after screenshots and storyboard, uploaded to
+  the ticket. Never marks a ticket Done and never opens a PR; /tld-pr
   does that at the story's end.
 ---
 
@@ -173,7 +173,7 @@ All [N] tests passing
 [resolved from .tld/campaign.md Commit format Pattern, with the ticket ID and title substituted in, and ` — TLD verified` appended]
 
 ### Pictures
-[visible change: "After the commit (commit and progress only): after screenshots of [screens], a storyboard each, and the upload list for /attach-mockups, dry-run here, real upload yours to run." — or, when /tld-full-auto already took an after screenshot of every screen: "Already taken by /tld-full-auto: no new pictures; the upload list only, dry-run here, real upload yours to run." — or "Not a visible change: no pictures."]
+[visible change: "After the commit (commit and progress only): after screenshots of [screens], a storyboard each, all uploaded to the ticket." — or, when /tld-full-auto already took an after screenshot of every screen: "Already taken by /tld-full-auto: no new pictures; the upload only, which skips what is already there." — or "Not a visible change: no pictures."]
 ```
 
 Then ask **how to land it.** Coming out of /tld-full-auto or /tld-run-test the ticket is already verified, so the usual answer is option 1: commit it and move it out of the working set in one step.
@@ -223,22 +223,24 @@ Only after the user picks a landing mode (Commit only or Commit and progress):
 
 ### 6a. After pictures, storyboard and upload (visible changes only)
 
-Matt's bot builds the team presentation from the pictures on each ticket. Right after the ticket's commit, a ticket that changes something visible gets its after screenshots and a storyboard, and all its pictures go to the ticket through `/attach-mockups`. This runs in **Commit and progress** mode only: a commit-only checkpoint is not the ticket's last commit, so it takes no pictures. Every part keeps a file that already exists, so running this step again sends the same files and the upload skips each one.
+Matt's bot builds the team presentation from the pictures on each ticket. Right after the ticket's commit, a ticket that changes something visible gets its after screenshots and a storyboard, and all its pictures go to the ticket through `/attach-mockups`' upload script. This runs in **Commit and progress** mode only: a commit-only checkpoint is not the ticket's last commit, so it takes no pictures. Every part keeps a file that already exists, so running this step again sends the same files and the upload skips each one.
 
 **1. Is it a visible change?** The same test as `/tld-setup` step 7a: a file in the ticket's "Files to Create/Modify" or in its commit sits under the campaign's `Frontend directory`, `Landing directory` or, when the campaign has the line, `Mobile directory`. Not a visible change: take no pictures, upload nothing, and say so in step 8.
 
 **2. The pictures folder and its screens.** `P="$(cd "$(git rev-parse --git-common-dir)" && pwd)/ticket-pictures/<KEY>"`, the folder `/tld-setup` saved the before pictures in. Its `screens.tsv` gives each screen's slug and page path, one per line. With no `screens.tsv` (the ticket was set up before `/tld-setup` took pictures), choose the screens and slugs the way `/tld-setup` step 7a part 4 does and write the file now; those screens have no before picture.
 
-**Already taken by `/tld-full-auto`?** When `$P` already holds an after screenshot for every screen in `screens.tsv` (`<KEY>-after-<slug>-1440.png`, the name `/tld-full-auto` gives the ones it takes at its verified checkpoint), the after pictures and storyboards are done. Take no screenshots and render nothing: skip parts 3 and 4 and go straight to part 5, the upload dry run. When any screen in `screens.tsv` lacks an after screenshot (a ticket built without full-auto), carry on with part 3 as written.
+**Already taken by `/tld-full-auto`?** When `$P` already holds an after screenshot for every screen in `screens.tsv` (`<KEY>-after-<slug>-1440.png`, the name `/tld-full-auto` gives the ones it takes at its verified checkpoint), the after pictures and storyboards are done. Take no screenshots and render nothing: skip parts 3 and 4 and go straight to part 5, the upload. When any screen in `screens.tsv` lacks an after screenshot (a ticket built without full-auto), carry on with part 3 as written.
 
-**3. After screenshots.** On the running app, the way `/tld-setup` step 7a parts 5 and 6 describe: the dev server for the folder the ticket touches, checked with curl and the page title; the repo's own Playwright at 1440 × 900; for a signed-in screen, the sign-in file `e2e/.auth/pictures.json` in the folder whose Playwright takes the picture, with part 6's rule (when the file is missing or the picture shows the sign-in page, run that folder's `npm run pictures:sign-in -- <app url>` once with the local app URL checked here, then retake; with no such script, no picture of that screen, and step 8 names the script the project needs); every PNG looked at before it is kept. The app must be on this machine (`localhost`, `127.0.0.1` or a `.localhost` name); any other host is not the dev server, so take nothing from it. One screenshot per screen, at its page path, named for the commit just made:
+**3. After screenshots.** Through `with-app.py`, the way `/tld-setup` step 7a parts 5 and 6 describe: it uses the app this worktree runs or starts one and stops it again; the repo's own Playwright at 1440 × 900; for a signed-in screen, the sign-in file `e2e/.auth/pictures.json` in the folder whose Playwright takes the picture, saved again by part 6's script in the same call; every PNG looked at before it is kept. One screenshot per screen, at its page path, named for the commit just made:
 
 ```bash
 C="$(git rev-parse --short HEAD)"
-<folder>/node_modules/.bin/playwright screenshot --viewport-size "1440, 900" "<app url><page path>" "$P/<KEY>-after-<slug>-1440-$C.png"
+python3 ~/.claude/skills/storyboard/with-app.py <folder> -- bash -c '
+<folder>/node_modules/.bin/playwright screenshot --viewport-size "1440, 900" --wait-for-timeout 3000 "$APP_URL<page path>" "$0/<KEY>-after-<slug>-1440-$1.png"
+' "$P" "$C"
 ```
 
-If the app is not running, take nothing and upload nothing; say so in step 8 with the command that starts it, and that this step runs again on its own once the app is up ("take the after pictures for <KEY>"). Never start or restart the server yourself.
+When `with-app.py` stops with a message, take no after pictures, say so in step 8 with that message, and go to part 5: the before pictures still go to the ticket. Never start a dev server any other way.
 
 **4. The storyboard.** For each screen that has both pictures, write `$P/storyboard-<slug>.json` with the fields `storyboard/README.md` lists, then render it from the product repo's root, so it uses that repo's Playwright:
 
@@ -258,19 +260,14 @@ bash ~/.claude/skills/storyboard/render.sh "$P/storyboard-<slug>.json"
 
 It writes `$P/<KEY>-storyboard-<slug>.png`. When the script stops (a missing field, a picture of the wrong size), report its message in step 8; never work around it. A screen with no before picture gets no storyboard: say which.
 
-**5. Upload through `/attach-mockups`.** Jira only: on another tracker, leave the pictures in the folder and say so in step 8. Write `$P/upload.tsv`, one line per picture in the folder (every before, after and storyboard PNG): the ticket key, a tab, the picture's full path. Then follow `/attach-mockups`' own rule: run the dry run here, and give the real upload to the user to run.
+**5. Upload the pictures.** Jira only: on another tracker, leave the pictures in the folder and say so in step 8. Write `$P/upload.tsv`, one line per picture in the folder (every before, after and storyboard PNG): the ticket key, a tab, the picture's full path. An empty list means nothing to upload. Run the dry run, which must list every picture under this ticket's Drive folder and no other ticket's, then the real upload, with the Jira site and email that `acli jira auth status` prints. Uploading is part of this step and needs no separate yes, for this ticket's own pictures only:
 
 ```bash
 bash ~/.claude/skills/attach-mockups/attach-mockups.sh "$P/upload.tsv" --dry-run
+JIRA_SITE=<site> JIRA_EMAIL=<email> bash ~/.claude/skills/attach-mockups/attach-mockups.sh "$P/upload.tsv" </dev/null
 ```
 
-The dry run must list every picture under the ticket's Drive folder. Step 8 shows the real-upload command with `$P` written out in full, and the Jira site and email that `acli jira auth status` prints:
-
-```bash
-JIRA_SITE=<site> JIRA_EMAIL=<email> bash ~/.claude/skills/attach-mockups/attach-mockups.sh "<P>/upload.tsv"
-```
-
-It skips a file already in the ticket's Drive folder and a link already on the ticket, so running it again creates no duplicates. When the user says it finished, check the ticket the way `/attach-mockups` step 5 does: every picture has exactly one Weblink, and none is in Jira's own files.
+`</dev/null` keeps it from waiting for a typed answer: the script signs in by itself with the saved Google and Jira sign-ins, and never shows a token. It skips a file already in the ticket's Drive folder and a link already on the ticket, so running it again creates no duplicates. Its last line must read `0 failed`; run it once more after a failure. Still failing, or a sign-in is missing: leave the pictures in the folder, and step 8 shows the script's message and this command with `$P` written out in full, for the user to run in a terminal tab. An upload that fails never blocks the ticket. Then check the ticket the way `/attach-mockups` step 5 does: every picture has exactly one Weblink, and none is in Jira's own files.
 
 ### 7. Progress the ticket (Commit and progress mode only)
 
@@ -322,7 +319,7 @@ Type **1**, **2**, or **3** to proceed.
 - Commit: [short-sha]
 - Files: [list]
 - Tracker: [TICKET-ID] → [pre-merge status]  (not Done — Done is set only after this branch merges)
-- Pictures: [the files step 6a saved, or "taken by /tld-full-auto" when it skipped to part 5, and the dry-run result, then the real-upload command in a fenced bash block — or "Not a visible change: no pictures." — or why none was taken, with the command that fixes it]
+- Pictures: [the files step 6a saved, or "taken by /tld-full-auto" when it skipped to part 5, and the upload's `Done:` line — or "Not a visible change: no pictures." — or what is missing and why, with the command that fixes it]
 - Next: /tld-setup [next-id]   (or /tld-gate [milestoneId] if the milestone just completed)
 ```
 

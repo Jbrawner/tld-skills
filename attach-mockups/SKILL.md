@@ -28,7 +28,9 @@ already holds the Epic and the folder, so the user types `/attach-mockups` and n
 
 - **You build the list and run the dry run. The user runs the real upload.** Run
   `attach-mockups.sh` only with `--dry-run`. Never read, ask for or handle the Atlassian API
-  token or the Google token.
+  token or the Google token. One exception, and not part of this skill's own flow: a ticket's
+  before, after and storyboard pictures, which `/tld-full-auto`, `/tld-commit` and `/tld-pr`
+  upload themselves (`/tld-commit` step 6a part 5). The script still does its own sign-in.
 - **A ticket gets exactly the pictures its description names.** A ticket that names none gets
   nothing. One exception: an Epic whose description names no picture gets the folder's 01
   picture, the overview board. Never pick a picture for a ticket by judgment.
