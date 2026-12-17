@@ -4,8 +4,8 @@ description: |
   Attach a feature's mockup pictures to its Jira tickets: each ticket gets the PNGs its description
   names, uploaded to the ticket's Google Drive folder and linked under its Attachments → Weblinks,
   not stored in Jira. Run it right after the tickets are created, in the same session; it reads the
-  Epic and the mockup folder from the conversation. Builds the list and dry-runs it; the user runs
-  the real upload. Jira only. Use when the user says "attach the mockups", "add the pictures to the
+  Epic and the mockup folder from the conversation. Builds the list, dry-runs it and runs the real
+  upload itself, through gcloud or, with no sign-in, through the Google Drive connector. Jira only. Use when the user says "attach the mockups", "add the pictures to the
   tickets".
 ---
 
@@ -18,19 +18,20 @@ uploads each one to its ticket's folder, `Jira attachments / <Jira site> / <PROJ
 id>--<KEY>`, and adds a link to it under the ticket's Attachments → Weblinks. Nothing goes into
 Jira's own file storage. The script takes any file, not only mockups: a list line can name a PDF,
 a CSV or a recording as well as a PNG, and each keeps its real type in Drive. It signs in to
-Google through the Google Cloud CLI and to Jira with the user's own API token, and the user runs
-it in their own terminal.
+Google through the Google Cloud CLI when that is signed in, and to Jira with the user's own API
+token from the Keychain. When gcloud cannot reach Drive (its sign-in ends within a day), you
+upload through the Google Drive connector instead, and nobody signs in to anything.
 
 The skill is built to run in the session that just created the tickets: that conversation
 already holds the Epic and the folder, so the user types `/attach-mockups` and nothing else.
 
 ## Rules
 
-- **You build the list and run the dry run. The user runs the real upload.** Run
-  `attach-mockups.sh` only with `--dry-run`. Never read, ask for or handle the Atlassian API
-  token or the Google token. One exception, and not part of this skill's own flow: a ticket's
-  before, after and storyboard pictures, which `/tld-full-auto`, `/tld-commit` and `/tld-pr`
-  upload themselves (`/tld-commit` step 6a part 5). The script still does its own sign-in.
+- **You run the whole upload: the list, the dry run and the real upload.** The script does its
+  own sign-in. Never read, print or ask for the Atlassian API token or a Google token.
+- **Never ask the user to sign in to Google.** When the real upload ends with exit code 3, gcloud
+  cannot reach Drive: upload through the Google Drive connector (§ "Upload through the Drive
+  connector"). Only a missing Jira token in the Keychain needs the user, once per Mac.
 - **A ticket gets exactly the pictures its description names.** A ticket that names none gets
   nothing. One exception: an Epic whose description names no picture gets the folder's 01
   picture, the overview board. Never pick a picture for a ticket by judgment.
@@ -38,19 +39,13 @@ already holds the Epic and the folder, so the user types `/attach-mockups` and n
 
 ## One-time setup
 
-The user does this once on each Mac, before the first real upload. The dry run needs none of it.
+Once on each Mac: an Atlassian API token saved in the macOS Keychain. Run the script once in a
+terminal tab with no `</dev/null`; it asks for the token and offers to save it. Nothing else is
+needed: gcloud is used when it happens to be signed in as contact@2ndfoundry.com, and the Google
+Drive connector covers every other run.
 
-1. Install the Google Cloud CLI: `brew install --cask gcloud-cli`.
-2. Sign in to Google as contact@2ndfoundry.com, the account that owns the "Jira attachments"
-   folder in Drive, with Drive access:
-   ```bash
-   gcloud auth login contact@2ndfoundry.com --enable-gdrive-access
-   ```
-3. An Atlassian API token: the script asks for it on the first run and offers to save it in the
-   macOS Keychain.
-
-Every real run checks the Google sign-in before it sends anything. Not signed in, no Drive
-access, or another Google account stops the run and prints the sign-in command above.
+Every real run checks gcloud's Google sign-in before it sends anything. Not signed in, no Drive
+access, or another Google account stops the run with exit code 3, before anything is sent.
 
 ## 1. Find the Epic and the folder
 
@@ -85,27 +80,68 @@ bash ~/.claude/skills/attach-mockups/attach-mockups.sh "<folder>/jira-attachment
 Its first line must give the same attachment and ticket counts as the report's Totals line.
 If they differ, stop and say so. Under each ticket it prints the Drive folder its files will go to.
 
-## 4. Report and stop
+## 4. Real upload
+
+```bash
+JIRA_SITE=<site> JIRA_EMAIL=<email> bash ~/.claude/skills/attach-mockups/attach-mockups.sh "<folder>/jira-attachments.tsv" </dev/null
+```
+
+Take the site and email from `acli jira auth status`. Its last line must read `0 failed`; a
+`FAILED (500)` line is a temporary error on Jira's side, so run it again. Exit code 3: do the
+upload through the Drive connector, below. If Jira refuses the sign-in, the script deletes the
+saved token; ask the user to run it once in a terminal tab with a new token made at
+https://id.atlassian.com/manage-profile/security/api-tokens with plain "Create API token", not
+"Create API token with scopes".
+
+## Upload through the Drive connector
+
+The route with no Google sign-in. It needs the Google Drive connector (its `search_files` and
+`create_file` tools) and the Jira token in the Keychain. Run it whenever the real upload ends with
+exit code 3.
+
+1. **Plan.** Stage the files in your scratchpad: the connector cannot read a file inside a
+   repo's `.git` folder, which is where ticket pictures live.
+   ```bash
+   JIRA_SITE=<site> JIRA_EMAIL=<email> bash ~/.claude/skills/attach-mockups/attach-mockups.sh <list.tsv> --plan <scratchpad>/attach </dev/null
+   ```
+   `<scratchpad>/attach/plan.tsv` gets one line per file: key, issue id, Drive folder path,
+   file name, staged path, size, SHA-256, MIME type. The output also prints the id of the
+   "Jira attachments" root folder.
+2. **Folders.** Walk each folder path from the root, one name at a time (site, project,
+   `<issue id>--<KEY>`): `search_files` with `parentId = '<parent id>' and title = '<name>'` and
+   `mimeType = 'application/vnd.google-apps.folder'`. Reuse the folder when there is one; more
+   than one is a stop: report it. Create a missing one with `create_file`, `contentMimeType`
+   `application/vnd.google-apps.folder` and that `parentId`.
+3. **Files.** In each ticket's folder, `search_files` for the file name first. Same name and the
+   plan's size: it is already there, so use its id. Same name, other size: upload it as
+   `name--<first 12 of its SHA-256>.ext`. Otherwise `create_file` with `title` = the file name,
+   `parentId` = the ticket's folder, `contentMimeType` = the plan's MIME type,
+   `disableConversionToGoogleType: true`, and `base64Content` =
+   `sha256:<SHA-256>:<staged path>`, a file reference the app fills in. The reply's `fileSize`
+   must equal the plan's size.
+4. **Links.** Write `<scratchpad>/attach/drive.tsv`, one line per file: key, a tab, the Drive
+   file id, a tab, the file name used in Drive. Then:
+   ```bash
+   JIRA_SITE=<site> JIRA_EMAIL=<email> bash ~/.claude/skills/attach-mockups/attach-mockups.sh --links <scratchpad>/attach/drive.tsv </dev/null
+   ```
+   It adds each Weblink in the same form as a full run, skips a link already there and reads
+   each new one back. Its last line must read `0 failed`.
+
+Files uploaded this way belong to the Google account the connector is signed in to, inside the
+shared "Jira attachments" folder, and take that folder's sharing.
+
+## 5. Report
 
 Print, in this order:
 
 1. The report's `Epic:` and `Folder:` lines, so a wrong pick shows first.
 2. The report's table (Ticket | Pictures | Count), as printed.
 3. The Totals line, then the three lists under it (gets nothing, missing, unused), each as printed.
-4. The report's real-upload command in a fenced `bash` block.
-5. One line: run it in a terminal tab; it skips a file already in the ticket's Drive folder and a
-   link already on the ticket, so it is safe to run again. A `FAILED (500)` line is a temporary
-   error on Jira's side: run the same command again. If Google is not signed in as
-   contact@2ndfoundry.com, the run stops before sending anything and prints the `gcloud auth
-   login` command from the one-time setup. If Jira refuses the sign-in, the script deletes the saved token and asks for a new one, made at
-   https://id.atlassian.com/manage-profile/security/api-tokens with plain "Create API token",
-   not "Create API token with scopes".
+4. The upload's `Done:` line, and which route it took (gcloud or the Drive connector).
 
-Then stop and wait for the user to say the run finished.
+## 6. Check three tickets
 
-## 5. Check three tickets
-
-When the user says the run finished (or pastes its `Done:` line), check three tickets from the
+Check three tickets from the
 list: the Epic, the ticket with the most pictures, and the last ticket in the list. `acli` does
 not list Weblinks, so read each one's links with the Atlassian MCP's
 `getJiraIssueRemoteIssueLinks` (cloudId = the Jira site). Each file's link carries the file name
