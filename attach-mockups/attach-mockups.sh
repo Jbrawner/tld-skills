@@ -3,6 +3,16 @@
 #
 #   bash attach-mockups.sh <list.tsv>            upload every file the list names
 #   bash attach-mockups.sh <list.tsv> --dry-run  show each file and its Drive folder, send nothing
+#   bash attach-mockups.sh <list.tsv> --plan <staging folder>
+#                                                the route with no Google sign-in, part 1: read each
+#                                                ticket's Drive folder from Jira, copy the files to
+#                                                the staging folder, write <staging folder>/plan.tsv
+#   bash attach-mockups.sh --links <drive.tsv>   part 2: link files already in Drive on their tickets
+#
+# The route with no Google sign-in exists because gcloud's sign-in ends within a day (a
+# Workspace rule). Claude uploads the staged files with its Google Drive connector between the
+# two parts; attach-mockups/SKILL.md § "Upload through the Drive connector" has the steps.
+# drive.tsv lines are: TICKET-KEY <tab> Drive file id <tab> file name in Drive
 #
 # Each line of the list is: TICKET-KEY <tab> /full/path/to/file
 # build-list.sh writes it. Each file goes to the ticket's Drive folder and gets a link under
@@ -18,16 +28,16 @@
 # otherwise you are asked for it (hidden) and offered a Keychain save for next time.
 # The token never leaves this machine except to Jira.
 #
-# Google sign-in: each run gets a fresh Drive token for contact@2ndfoundry.com from the
-# Google Cloud CLI (sign in once beforehand with
-# gcloud auth login contact@2ndfoundry.com --enable-gdrive-access) and checks that Drive
-# answers as that account before anything is sent. The token stays in memory: it is never
-# printed, never saved, and reaches curl through a pipe rather than its command line.
+# Google sign-in: a plain run gets a fresh Drive token for contact@2ndfoundry.com from the
+# Google Cloud CLI when gcloud is signed in, and checks that Drive answers as that account
+# before anything is sent. The token stays in memory: it is never printed, never saved, and
+# reaches curl through a pipe rather than its command line. When gcloud cannot reach Drive,
+# the run stops with exit code 3 and names the route with no Google sign-in; it never asks
+# anyone to sign in.
 
 set -u
 KEYCHAIN_ITEM="jira-attach-mockups"
 GOOGLE_ACCOUNT="contact@2ndfoundry.com"
-GOOGLE_LOGIN="gcloud auth login $GOOGLE_ACCOUNT --enable-gdrive-access"
 # Files go where Matt's migration put every earlier Jira file:
 # Jira attachments / <Jira site> / <PROJECT> / <issue id>--<KEY> /
 DRIVE_ROOT="1XTJkK8gMmNsatLSfulvpgNwxR9VPuxv_"
@@ -38,17 +48,42 @@ REPLY_FILE="$(mktemp)"
 HEAD_FILE="$(mktemp)"
 trap 'rm -f "$REPLY_FILE" "$HEAD_FILE"' EXIT
 
+USAGE="Usage: bash attach-mockups.sh <list.tsv> [--dry-run | --plan <staging folder>]
+   or: bash attach-mockups.sh --links <drive.tsv>"
 LIST="${1:-}"
+MODE="upload"
 DRY_RUN="no"
-[ "${2:-}" = "--dry-run" ] && DRY_RUN="yes"
+STAGE=""
+case "${2:-}" in
+  --dry-run) DRY_RUN="yes" ;;
+  --plan) MODE="plan"; STAGE="${3:-}" ;;
+esac
+if [ "$LIST" = "--links" ]; then
+  MODE="links"
+  LIST="${2:-}"
+fi
 
 if [ -z "$LIST" ] || [ ! -f "$LIST" ]; then
-  echo "Usage: bash attach-mockups.sh <list.tsv> [--dry-run]"
+  echo "$USAGE"
   exit 2
+fi
+if [ "$MODE" = "plan" ] && [ -z "$STAGE" ]; then
+  echo "--plan needs a staging folder, one the Google Drive connector can read (not inside a .git folder)."
+  echo "$USAGE"
+  exit 2
+fi
+if [ "$MODE" = "links" ]; then
+  bad="$(awk -F'\t' 'NF && (NF != 3 || $1 !~ /^[A-Z][A-Z0-9]*-[0-9]+$/ || $2 == "" || $3 == "")' "$LIST")"
+  if [ -n "$bad" ]; then
+    echo "Each line of $LIST must be: TICKET-KEY <tab> Drive file id <tab> file name. Nothing was sent. First bad line:"
+    printf '%s\n' "$bad" | head -n 1
+    exit 2
+  fi
 fi
 
 # Check every file exists before sending anything.
 missing=0
+[ "$MODE" = "links" ] ||
 while IFS=$'\t' read -r key file; do
   [ -z "$key" ] && continue
   if [ ! -f "$file" ]; then
@@ -77,19 +112,22 @@ if [ "$DRY_RUN" = "yes" ]; then
   exit 0
 fi
 
+# Without gcloud's Drive access, the run stops with exit code 3 and the route with no Google
+# sign-in takes over. Nobody is asked to sign in: the Drive connector already can.
+no_gcloud() {
+  echo "$1 Nothing was sent."
+  echo "Upload through the Google Drive connector instead, with no sign-in:"
+  echo "attach-mockups/SKILL.md § \"Upload through the Drive connector\" (--plan, then --links)."
+  exit 3
+}
+
 # Google sign-in, before Jira and before any upload. The token is fetched with HTTP logging
 # forced off and gcloud's own messages dropped, so nothing it prints can carry the token.
-if ! command -v gcloud >/dev/null 2>&1; then
-  echo "The Google Cloud CLI (gcloud) is not installed. Nothing was sent."
-  echo "Install it (brew install --cask google-cloud-sdk), then run: $GOOGLE_LOGIN"
-  exit 1
-fi
+# --plan and --links never touch Google.
+if [ "$MODE" = "upload" ]; then
+command -v gcloud >/dev/null 2>&1 || no_gcloud "The Google Cloud CLI (gcloud) is not installed."
 GOOGLE_TOKEN="$(CLOUDSDK_CORE_LOG_HTTP=false gcloud auth print-access-token "$GOOGLE_ACCOUNT" 2>/dev/null)"
-if [ -z "$GOOGLE_TOKEN" ]; then
-  echo "Google is not signed in as $GOOGLE_ACCOUNT. Nothing was sent."
-  echo "Run: $GOOGLE_LOGIN"
-  exit 1
-fi
+[ -n "$GOOGLE_TOKEN" ] || no_gcloud "gcloud is not signed in as $GOOGLE_ACCOUNT."
 # Every Drive call hands curl the token through a pipe.
 gcurl_once() {
   curl -s -H @<(printf 'Authorization: Bearer %s\n' "$GOOGLE_TOKEN") "$@"
@@ -119,16 +157,13 @@ if drive_is_busy "$code"; then
   exit 1
 fi
 if [ "$code" != "200" ] || [ -z "$drive_email" ]; then
-  echo "Google Drive refused the sign-in for $GOOGLE_ACCOUNT ($code). Nothing was sent."
-  echo "Sign in again with Drive access: $GOOGLE_LOGIN"
-  exit 1
+  no_gcloud "Google Drive refused gcloud's sign-in for $GOOGLE_ACCOUNT ($code)."
 fi
 if [ "$drive_email" != "$GOOGLE_ACCOUNT" ]; then
-  echo "Google Drive is signed in as $drive_email, not $GOOGLE_ACCOUNT. Nothing was sent."
-  echo "Run: $GOOGLE_LOGIN"
-  exit 1
+  no_gcloud "gcloud reaches Google Drive as $drive_email, not $GOOGLE_ACCOUNT."
 fi
 echo "Signed in to Google Drive as $GOOGLE_ACCOUNT."
+fi
 
 uploaded=0
 in_drive=0
@@ -361,6 +396,60 @@ jira_link() {
   linked=$((linked + 1))
   echo "  $2  linked  $4"
 }
+
+# issue_of <key>: sets ISSUE_ID and PROJECT from Jira; returns 1 when Jira does not answer.
+issue_of() {
+  local code
+  code="$(curl -s -o "$REPLY_FILE" -w '%{http_code}' -u "$EMAIL:$TOKEN" "$BASE/rest/api/3/issue/$1?fields=project")"
+  ISSUE_ID="$(jq -r '.id // empty' < "$REPLY_FILE" 2>/dev/null)"
+  PROJECT="$(jq -r '.fields.project.key // empty' < "$REPLY_FILE" 2>/dev/null)"
+  ISSUE_CODE="$code"
+  [ "$code" = "200" ] && [ -n "$ISSUE_ID" ] && [ -n "$PROJECT" ]
+}
+
+# --plan: everything the Drive connector needs, with no Google call. Each file is copied to
+# <staging folder>/<KEY>/ under its own name, and plan.tsv gets one line per file:
+# KEY <tab> issue id <tab> Drive folder path under "Jira attachments" <tab> file name <tab>
+# staged path <tab> size <tab> SHA-256 <tab> MIME type
+if [ "$MODE" = "plan" ]; then
+  mkdir -p "$STAGE" || { echo "Could not make the staging folder $STAGE."; exit 1; }
+  PLAN="$STAGE/plan.tsv"
+  : > "$PLAN"
+  for key in $(cut -f1 "$LIST" | sort -u); do
+    if ! issue_of "$key"; then
+      echo "Jira did not return $key ($ISSUE_CODE). No plan was written for it."
+      exit 1
+    fi
+    folder="${SITE#https://}/$PROJECT/$ISSUE_ID--$key"
+    mkdir -p "$STAGE/$key"
+    while IFS= read -r file; do
+      name="$(basename "$file")"
+      cp "$file" "$STAGE/$key/$name"
+      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$key" "$ISSUE_ID" "$folder" "$name" "$STAGE/$key/$name" \
+        "$(stat -f %z "$file")" "$(shasum -a 256 "$file" | cut -d' ' -f1)" "$(file --brief --mime-type "$file")" >> "$PLAN"
+    done < <(grep "^$key	" "$LIST" | cut -f2)
+    echo "  $key: $DRIVE_ROOT_NAME / $(printf %s "$folder" | sed "s:/: / :g") / ($(grep -c "^$key	" "$LIST") file(s))"
+  done
+  echo "Plan: $(grep -c . "$PLAN") file(s), written to $PLAN. Files staged under $STAGE."
+  echo "Drive root folder id (\"$DRIVE_ROOT_NAME\"): $DRIVE_ROOT"
+  exit 0
+fi
+
+# --links: the files are already in Drive; only the Weblinks are added.
+if [ "$MODE" = "links" ]; then
+  while IFS=$'\t' read -r key file_id name; do
+    [ -z "$key" ] && continue
+    if ! issue_of "$key"; then
+      failed=$((failed + 1))
+      echo "  $key  FAILED ($ISSUE_CODE)  Jira did not return the ticket; $name was not linked"
+      continue
+    fi
+    jira_link "$ISSUE_ID" "$key" "$file_id" "$name"
+  done < "$LIST"
+  echo "Done: $linked linked, $link_there links already there, $failed failed."
+  [ "$failed" -eq 0 ]
+  exit
+fi
 
 drive_folder "$DRIVE_ROOT" "${SITE#https://}"
 SITE_FOLDER="$FOLDER_ID"
