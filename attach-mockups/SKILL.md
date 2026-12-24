@@ -108,7 +108,7 @@ Then stop and wait for the user to say the run finished.
 When the user says the run finished (or pastes its `Done:` line), check three tickets from the
 list: the Epic, the ticket with the most pictures, and the last ticket in the list. `acli` does
 not list Weblinks, so read each one's links with the Atlassian MCP's
-`getJiraIssueRemoteIssueLinks` (cloudId = the Jira site). Each file's link carries the file name
+`listJiraIssueRemoteIssueLinks` (through `executeRead`, cloudId = the Jira site). Each file's link carries the file name
 as its title and a `https://drive.google.com/file/d/<id>/view` address. A file whose name Drive
 already held with other content is linked under `name--<first 12 of its SHA-256>.ext`.
 

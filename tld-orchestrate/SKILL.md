@@ -82,7 +82,7 @@ This skill's ticket and milestone operations are written using neutral adapter n
     "Issue tracker '{tracker}' is not supported by the TLD skills. Supported: Jira, Linear. See LIMITATIONS.md."
   Do not invent an adapter.
 
-**Comment operation.** This skill posts ticket comments of its own (the blocker/needs_user records in §5). The canonical Tracker-resolution block does not name a comment tool, so resolve it explicitly: on **Linear** use the comment-create call; on **Jira** use `addCommentToJiraIssue`.
+**Comment operation.** This skill posts ticket comments of its own (the blocker/needs_user records in §5). The canonical Tracker-resolution block does not name a comment tool, so resolve it explicitly: on **Linear** use the comment-create call; on **Jira** use `addOrEditJiraIssueComment`.
 
 #### 0.2 Local DB safety check
 
@@ -288,8 +288,8 @@ Walk the resolved step list **in order**. For each step:
 marks the ticket **In Progress** but does **not** assign it. Every later step resolves "the current ticket"
 as *the single ticket that is In Progress **and assigned to me*** (see the Step-chaining contract below).
 So the moment the first step has identified the active ticket, **assign it to the current user** if it is
-not already — on Linear via `save_issue` (assignee = me), on Jira via `editJiraIssue` (or `assignJiraIssue`)
-to the current `accountId` from `atlassianUserInfo`. This is also the ownership stamp the orchestrator's
+not already — on Linear via `save_issue` (assignee = me), on Jira via `editJiraIssue`
+with `assignee: {"id": "<accountId>"}`, the current `accountId` from `atlassianUserInfo`. This is also the ownership stamp the orchestrator's
 claim uses (set-only-if-empty). Skip this only if the ticket is already assigned to the current user. If
 the claim is not made, the second step will resolve **zero** In-Progress-assigned-to-me tickets and stop
 with "No In-Progress ticket found," breaking the chain mid-run.

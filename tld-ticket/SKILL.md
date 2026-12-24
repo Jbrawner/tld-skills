@@ -40,7 +40,7 @@ This skill's ticket and milestone operations are written using neutral adapter n
     "Issue tracker '{tracker}' is not supported by the TLD skills. Supported: Jira, Linear. See LIMITATIONS.md."
   Do not invent an adapter.
 
-On the Jira path, a new ticket is created as a **Sub-task** under the active milestone Story (`createJiraIssue`, issuetype `Sub-task`, `parent` = the Story key), with the `model:*` / `effort:*` labels applied as plain Jira labels and the **Story Points** field set to the size chosen in step 4.
+On the Jira path, a new ticket is created as a **Sub-task** under the active milestone Story (`createJiraIssue`, `issueType: "Sub-task"`, `parent` = the Story key), with the `model:*` / `effort:*` labels applied as plain Jira labels and the **Story Points** field set to the size chosen in step 4.
 
 ### 1. Determine ticket type
 
@@ -100,7 +100,7 @@ Show the user the full ticket before creating it. Format it exactly as it will a
 
 ### 6. Create in the tracker
 
-After user approval, call `save_issue` to create the ticket in the project and team from `.tld/campaign.md` (Project.Project name and Project.Team). Pass the labels from step 4 as `["model:{model}", "effort:{effort}"]`, and set the ticket's **point estimate** to the size from step 4 — on Linear this is the issue `estimate` field; on Jira set the **Story Points** field. Jira's is a per-instance custom field, not a fixed id — resolve it with `getJiraIssueTypeMetaWithFields` for the project + issue type and match on the field name rather than hard-coding `customfield_10016`. See docs/JIRA.md § Story Points (point estimates).
+After user approval, call `save_issue` to create the ticket in the project and team from `.tld/campaign.md` (Project.Project name and Project.Team). Pass the labels from step 4 as `["model:{model}", "effort:{effort}"]`, and set the ticket's **point estimate** to the size from step 4 — on Linear this is the issue `estimate` field; on Jira set the **Story Points** field. Jira's is a per-instance custom field, not a fixed id — resolve it with `getJiraIssueTypeMetaWithFields` (through `executeRead`, with `requiredFieldsOnly: false`) for the project + issue type and match on the field name rather than hard-coding `customfield_10016`. See docs/JIRA.md § Story Points (point estimates).
 
 If the point field can't be written (the common case is Story Points not being on the Jira **Sub-task** screen in this workspace, which is a Jira project-configuration change, not something the skill can fix), report that the size wasn't applied and continue — the ticket is still created and every other field still lands. Do not fail the whole creation over the point field.
 

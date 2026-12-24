@@ -77,7 +77,7 @@ If the Story has zero children, stop and output:
 
 ### 3. Read each child's write-up and audit comment
 
-For every child, read its comments (Jira: `getJiraIssue` with the `comment` field; Linear: list comments) and
+For every child, read its comments (Jira: `listJiraIssueComments`; Linear: list comments) and
 find the two standardized comments by their marker first lines:
 
 | Source comment | Marker (first line) | Written by |
@@ -113,8 +113,8 @@ Compute the rollup totals from §3:
 Post exactly **one** rollup comment on the **Story** (the parent), updating it in place on every re-run — never
 a second comment. Resolve against the tracker:
 
-- **Jira** — per docs/JIRA.md: `getJiraIssue` on the Story with the `comment` field, find the comment whose
-  first line is the rollup marker, then `addCommentToJiraIssue` passing its `commentId` to update in place;
+- **Jira** — per docs/JIRA.md: `listJiraIssueComments` on the Story, find the comment whose
+  first line is the rollup marker, then `addOrEditJiraIssueComment` passing its `commentId` to update in place;
   else add a new comment. Use `contentFormat: markdown`.
 - **Linear** — find the existing rollup comment by its marker first line and update it; else create it.
 

@@ -4,7 +4,7 @@ This document is the Jira counterpart to [ADAPTERS.md](ADAPTERS.md). The TLD ski
 
 A skill takes the Jira path when `.tld/campaign.md` → Project → `Issue tracker` is `Jira`. On Linear it follows [ADAPTERS.md](ADAPTERS.md) instead.
 
-**Access:** Jira Cloud via the Atlassian MCP connector. It must be authenticated in the session before any Jira skill runs (`mcp__…__authenticate` → user authorizes → tools appear). Every Jira tool takes a **`cloudId`**. Resolve it once per session: `getAccessibleAtlassianResources` returns the site `id` (the cloudId) and `url`. For example, a workspace `your-workspace.atlassian.net` resolves to some cloudId like `<your-cloudId>` — but always resolve it live rather than hard-coding, since every workspace differs.
+**Access:** Jira Cloud via the "Atlassian MCP" connector (`https://mcp.atlassian.com/v2/mcp`). The older "Atlassian Rovo" connector used other tool names and Atlassian removes its address on 2027-03-01. The connector must be authenticated in the session before any Jira skill runs (`mcp__…__authenticate` → user authorizes → tools appear). Every Jira tool takes a **`cloudId`**. Resolve it once per session: `getAccessibleAtlassianResources` returns the site `id` (the cloudId) and `url`. For example, a workspace `your-workspace.atlassian.net` resolves to some cloudId like `<your-cloudId>` — but always resolve it live rather than hard-coding, since every workspace differs.
 
 ---
 
@@ -20,7 +20,7 @@ A skill takes the Jira path when `.tld/campaign.md` → Project → `Issue track
 | Ticket prefix | **Jira project key** (e.g. `WEB`, `API`, `APP`) | The key used for `acli --project`, JQL `project = <KEY>`, board URLs, and branch names. Issue keys are `PREFIX-NNN`, same shape as Linear, so the `({prefix}-\d+)` parser is unchanged. |
 | Status: Todo / In Progress / Done / Canceled | Jira **status category** (`To Do` / `In Progress` / `Done`) | "Canceled" is a Done-category status matched by name (see [statuses](#statuses)). |
 | `model:*` / `effort:*` / `side-quest` labels | Plain Jira **labels** | Free text, no color, no description (see [labels](#labels)). |
-| "Me" (current user) | `atlassianUserInfo` → `account_id`, or JQL `currentUser()` | Needed for the multi-person concurrency fix. |
+| "Me" (current user) | `atlassianUserInfo` → `accountId`, or JQL `currentUser()` | Needed for the multi-person concurrency fix. |
 
 **Why Story + Sub-task and not Epic.** This workspace uses the standard Jira hierarchy: Epic (level 1) → Story/Task/Bug (level 0) → Sub-task (level -1). A Story cannot parent a Task or Bug — those are siblings. The chosen model is **milestone = Story, ticket = Sub-task**, because a Story *can* parent Sub-tasks, which gives the "container with ordered tickets inside it" shape. (An Epic-as-milestone model is also viable but was not chosen.)
 
@@ -46,19 +46,19 @@ Resolve "the next ticket" on Jira:
 ### Confirmed against the live instance
 
 - **Rank ordering works.** `searchJiraIssuesUsingJql` with `ORDER BY Rank ASC` returns issues in board order. (No fallback to issue-key order is needed.)
-- **Parent / grouping.** Sub-tasks carry a `parent` field (`fields.parent.key`). Query a Story's tickets with `parent = "<storyKey>"`. Verify a returned ticket's `issuetype.name == "Sub-task"` when you need to exclude other child types.
+- **Parent / grouping.** Sub-tasks carry a `parent` field (`fields.parent.key`), returned only with `view: "full"` (see [reading tickets](#reading-tickets-ask-for-the-full-view)). Query a Story's tickets with `parent = "<storyKey>"`. Verify a returned ticket's `issuetype.name == "Sub-task"` when you need to exclude other child types.
 - **Sub-task ranking caveat.** Sub-tasks participate in rank, but a project that has never reordered sub-tasks may return them in creation order — which is the intended order anyway. If a team needs to resequence, they drag in the backlog/board.
 
 ### JQL gotchas
 
 - **Reserved words must be quoted.** Some project keys are JQL reserved words — e.g. `AS`. Always quote the project key: `project = "AS"`, not `project = AS`.
-- **Large results.** `searchJiraIssuesUsingJql` returns full issue bodies; always pass a tight `fields` list (e.g. `["summary","status","issuetype","parent","assignee","labels"]`) and a small `maxResults` to avoid oversized responses.
+- **Large results.** Always pass `searchJiraIssuesUsingJql` a tight `fields` list (e.g. `["summary","status","issuetype","parent","assignee","labels","issuelinks"]`) with `view: "full"`, and a small `maxResults` to avoid oversized responses.
 
 ---
 
 ## Statuses
 
-Linear exposes a five-value `statusType` (`backlog` / `unstarted` / `started` / `completed` / `cancelled`). Jira exposes a three-value **status category** on every status: `fields.status.statusCategory.key` is one of `new` (To Do) / `indeterminate` (In Progress) / `done` (Done), and `.name` is the human label. Map on category:
+Linear exposes a five-value `statusType` (`backlog` / `unstarted` / `started` / `completed` / `cancelled`). Jira exposes a three-value **status category** on every status: `fields.status.statusCategory.key` is one of `new` (To Do) / `indeterminate` (In Progress) / `done` (Done), and `.name` is the human label. The key comes back from a ticket read or search only with `view: "full"`; the default view returns the name alone (see [reading tickets](#reading-tickets-ask-for-the-full-view)). Map on category:
 
 | Neutral status the skills need | Jira resolution |
 |---|---|
@@ -67,15 +67,15 @@ Linear exposes a five-value `statusType` (`backlog` / `unstarted` / `started` / 
 | "done" | `statusCategory.key == "done"` and the status name is **not** the cancel status |
 | "canceled" | `statusCategory.key == "done"` and the status name matches the cancel status |
 
-Because Jira folds five Linear classes into three categories, "Done" and "Canceled" share the `done` category and are told apart by **status name**. This workspace's projects expose `Backlog` (→ `new` category) among others; confirm the exact cancel and skip status names per project from `getTransitionsForJiraIssue` / the project workflow. _Cancel status name:_ confirm per project (no dedicated "Canceled" seen yet — may be "Done" only). _Skip status name:_ falls back to a `new`-category status such as `Backlog`.
+Because Jira folds five Linear classes into three categories, "Done" and "Canceled" share the `done` category and are told apart by **status name**. This workspace's projects expose `Backlog` (→ `new` category) among others; confirm the exact cancel and skip status names per project from `listJiraIssueTransitions` / the project workflow. _Cancel status name:_ confirm per project (no dedicated "Canceled" seen yet — may be "Done" only). _Skip status name:_ falls back to a `new`-category status such as `Backlog`.
 
-**Transitions are not direct field writes.** Jira changes status via a workflow transition, not by setting a status field. To move a ticket: call `getTransitionsForJiraIssue` to find the transition whose target status is in the desired category, then `transitionJiraIssue` with that transition id.
+**Transitions are not direct field writes.** Jira changes status via a workflow transition, not by setting a status field. To move a ticket: call `listJiraIssueTransitions` (through `executeRead`) to find the transition whose target status (`to.statusCategory.key`) is in the desired category, then `transitionJiraIssue` with that id: `transition: {"id": "<id>"}`.
 
 ### Pre-merge status
 
 The framework has a fourth neutral status between "in progress" and "done": the **pre-merge status**, meaning *work complete, awaiting merge*. It exists because `Done` is reserved for code that is confirmed on the default branch, and almost every TLD skill stops before the merge. The full rule, and the incident it was written from, are in [DONE_MEANS_MERGED.md](DONE_MEANS_MERGED.md).
 
-On Jira it resolves as: `getTransitionsForJiraIssue` on the ticket → the first transition whose target status is in the **`indeterminate`** category and whose name matches, case-insensitively, `In PR`, `In Review`, `In Merge`, `Code Review`, `Review`, `Ready to Merge`, `Awaiting Merge`, or `Pending Merge`.
+On Jira it resolves as: `listJiraIssueTransitions` on the ticket → the first transition whose target status is in the **`indeterminate`** category and whose name matches, case-insensitively, `In PR`, `In Review`, `In Merge`, `Code Review`, `Review`, `Ready to Merge`, `Awaiting Merge`, or `Pending Merge`.
 
 Two guard rails:
 
@@ -92,8 +92,8 @@ Jira is hierarchical: **Epic (level 1) → Story (level 0, = milestone) → Sub-
 
 Close out from the gated Story upward:
 
-1. **Close the milestone Story.** Once every Sub-task of the Story is in the `done` category, transition the **Story** itself to a `done`-category status (the real Done status, not the cancel status). Sub-tasks sitting in the **pre-merge status** do not satisfy this: they are work-complete but unmerged, so the rollup is deferred until they close out (see [DONE_MEANS_MERGED.md](DONE_MEANS_MERGED.md) § Rollup under this rule). `getTransitionsForJiraIssue` on the Story key → pick the transition whose target status category is `done` → `transitionJiraIssue`. If the Story is already `done`, skip.
-2. **Close the parent Epic when its last Story finishes.** Read the gated Story's parent via `getJiraIssue` `fields.parent` (only when the parent is an Epic — `fields.parent.fields.issuetype.name == "Epic"`). List that Epic's child Stories with `searchJiraIssuesUsingJql`: `parent = "<epicKey>" AND issuetype = Story` (tight `fields` list, e.g. `["status","issuetype"]`). If **every** child Story is now in the `done` category, transition the **Epic** to `done` the same way. If any child Story is still unresolved, leave the Epic as-is.
+1. **Close the milestone Story.** Once every Sub-task of the Story is in the `done` category, transition the **Story** itself to a `done`-category status (the real Done status, not the cancel status). Sub-tasks sitting in the **pre-merge status** do not satisfy this: they are work-complete but unmerged, so the rollup is deferred until they close out (see [DONE_MEANS_MERGED.md](DONE_MEANS_MERGED.md) § Rollup under this rule). `listJiraIssueTransitions` on the Story key → pick the transition whose target status category is `done` → `transitionJiraIssue`. If the Story is already `done`, skip.
+2. **Close the parent Epic when its last Story finishes.** Read the gated Story's parent via `getJiraIssue` with `view: "full"`, `fields.parent` (only when the parent is an Epic — `fields.parent.fields.issuetype.name == "Epic"`). List that Epic's child Stories with `searchJiraIssuesUsingJql`: `parent = "<epicKey>" AND issuetype = Story` (tight `fields` list, e.g. `["status","issuetype"]`, with `view: "full"`). If **every** child Story is now in the `done` category, transition the **Epic** to `done` the same way. If any child Story is still unresolved, leave the Epic as-is.
 
 Guard rails:
 
@@ -119,7 +119,7 @@ The nine required TLD labels (`model:sonnet`, `model:opus`, `model:haiku`, `effo
 
 Linear's point estimate is a first-class issue field (`estimate`). Jira's is a **custom field**, which changes three things for any skill that writes a size:
 
-- **The field id is per-instance.** There is no fixed name to hard-code — `Story Points` is `customfield_10016` on many Jira Cloud sites but not all, and a site can carry both `Story Points` and a legacy `Story point estimate`. Resolve it at call time with `getJiraIssueTypeMetaWithFields` for the project + issue type and match on the field's human name; do not assume an id.
+- **The field id is per-instance.** There is no fixed name to hard-code — `Story Points` is `customfield_10016` on many Jira Cloud sites but not all, and a site can carry both `Story Points` and a legacy `Story point estimate`. Resolve it at call time with `getJiraIssueTypeMetaWithFields` (through `executeRead`) for the project + issue type and match on the field's human name; do not assume an id. Pass `requiredFieldsOnly: false`: the default lists required fields only, so an optional Story Points field looks missing. Then set it with `fields: [{"id": "<fieldId>", "value": <points>}]`.
 - **It is screen-scoped, and Sub-task screens commonly omit it.** Jira only accepts a field that is on the create/edit screen for that project *and that issue type*. Since TLD creates work as Sub-tasks, the usual failure is not "wrong id" but "Story Points is configured for Story and Epic, not Sub-task" — the write is rejected even though the field exists. Adding it is a Jira project-configuration change (screens, not code), so a skill cannot fix it at runtime.
 - **A rejected size must not fail the operation.** The point value is metadata; the ticket's AC, files, labels, and parent link are the payload. Skills that set a size report that the size was not applied and continue, rather than aborting a ticket creation that otherwise fully succeeded.
 
@@ -131,7 +131,7 @@ Linear's point estimate is a first-class issue field (`estimate`). Jira's is a *
 
 Jira is multi-person, so "the one ticket that is In Progress" is project-wide ambiguous. Every neutral "current ticket" operation scopes to **the current user**:
 
-- Resolve "me" via `atlassianUserInfo` (returns `account_id`), or use JQL `currentUser()` directly.
+- Resolve "me" via `atlassianUserInfo` (returns `accountId`), or use JQL `currentUser()` directly.
 - "My current ticket" = the issue that is In-Progress-category **and** assigned to me:
   `project = "<key>" AND statusCategory = "In Progress" AND assignee = currentUser()`.
   Exactly one is the normal case; zero means "run /tld-setup"; two or more means ask which one.
@@ -143,26 +143,57 @@ This same scoping is applied on the Linear path too (you were always the only as
 
 ## Tool-name map
 
-Concrete Atlassian MCP tools for each neutral operation (this workspace's connector). All take `cloudId`.
+Concrete Atlassian MCP tools for each neutral operation. All take `cloudId`.
+
+The connector has two kinds of operation. The table marks the second kind with the tool that runs it.
+
+| Kind | How to call it |
+|---|---|
+| In the tool list | Call it by name |
+| Marked `executeRead` or `executeWrite` | Call that tool with `name`, `cloudId` and `inputs`, for example `executeRead({ name: "listJiraIssueTransitions", cloudId, inputs: { issueIdOrKey: "WEB-12" } })`. `cloudId` sits beside `inputs`, not inside it |
+
+For an operation this table does not list, call `discover` with the goal in plain words. It returns the exact name and inputs.
 
 | Neutral operation | Linear call (ADAPTERS.md) | Jira (Atlassian MCP) |
 |---|---|---|
 | Get current user | viewer/`me` | `atlassianUserInfo` |
-| Resolve cloudId / verify project exists | `get_project` | `getAccessibleAtlassianResources`, `getVisibleJiraProjects` (filter by `key`) |
+| Resolve cloudId / verify project exists | `get_project` | `getAccessibleAtlassianResources`, then `listJiraProjects` via `executeRead` (`query` = the key, then match `key` exactly) |
 | List my in-progress ticket | `list_issues` + assignee filter | `searchJiraIssuesUsingJql`: `project = "<key>" AND statusCategory = "In Progress" AND assignee = currentUser()` |
-| List a milestone's tickets in order | `list_milestones` + `get_milestone` + `## Order` | `searchJiraIssuesUsingJql`: `parent = "<storyKey>" ORDER BY Rank ASC` |
-| Get one ticket | `get_issue` | `getJiraIssue` |
-| Create a ticket | `save_issue` (create) | `createJiraIssue` (issuetype `Sub-task`, `parent` = Story key) |
-| Transition a ticket's status | `save_issue` (state) | `getTransitionsForJiraIssue` → `transitionJiraIssue` |
-| Edit a ticket (labels, assignee, fields) | `save_issue` | `editJiraIssue` |
-| Post or update a ticket comment | comment-create / comment-update | `addCommentToJiraIssue` (pass `commentId` to update in place) |
-| Create the milestone Story | `save_milestone` | `createJiraIssue` (issuetype `Story`) |
-| List issue types / hierarchy | (n/a) | `getJiraProjectIssueTypesMetadata` |
-| Resolve a username → account id | (n/a) | `lookupJiraAccountId` |
+| List a milestone's tickets in order | `list_milestones` + `get_milestone` + `## Order` | `searchJiraIssuesUsingJql`: `parent = "<storyKey>" ORDER BY Rank ASC`, with `view: "full"` |
+| Get one ticket | `get_issue` | `getJiraIssue` (`view: "full"` for parent, sub-tasks, links or category key) |
+| Read a ticket's comments | list comments | `listJiraIssueComments` |
+| Create a ticket | `save_issue` (create) | `createJiraIssue` (`issueType: "Sub-task"`, `parent` = Story key; `labels` and `priority` are inputs of their own) |
+| Transition a ticket's status | `save_issue` (state) | `listJiraIssueTransitions` via `executeRead` → `transitionJiraIssue` |
+| Edit a ticket (labels, assignee, fields) | `save_issue` | `editJiraIssue`: `assignee: {"id": "<accountId>"}`, and everything else in the `fields` list (see [setting fields](#setting-fields-pass-a-list)) |
+| Link two tickets | `save_issue` (related) | `acli jira workitem link create --out <key> --in <key> --type Relates --yes`. With `--type Blocks`, the `--in` ticket blocks the `--out` ticket. The connector's own `createJiraIssueLink` runs through `executeWrite`, and a permission rule for that tool allows every write the connector can look up, so use `acli` |
+| List a ticket's web links | (n/a) | `listJiraIssueRemoteIssueLinks` via `executeRead` |
+| Post or update a ticket comment | comment-create / comment-update | `addOrEditJiraIssueComment` (`commentBody`; pass `commentId` to update in place, which replaces the whole body) |
+| Create the milestone Story | `save_milestone` | `createJiraIssue` (`issueType: "Story"`) |
+| List issue types / hierarchy | (n/a) | `listJiraProjectIssueTypesMetadata` via `executeRead` |
+| Resolve a username → account id | (n/a) | `lookupJiraAccountId` via `executeRead` (`query` = name or email) |
 | List labels in use | `list_issue_labels` | `searchJiraIssuesUsingJql` with `labels in (...)` and read each issue's `labels` |
-| Reachability probe | `list_teams` (with retry) | `atlassianUserInfo` or `getVisibleJiraProjects` (with one retry) |
+| Reachability probe | `list_teams` (with retry) | `atlassianUserInfo` (with one retry) |
 
 `create_issue_label` from the Linear contract has **no Jira equivalent** — labels are not created, only used (see [labels](#labels)).
+
+### Reading tickets: ask for the full view
+
+`getJiraIssue` and `searchJiraIssuesUsingJql` return a short default view, and it leaves fields out **without an error, even when `fields` names them**. Pass `view: "full"` with a tight `fields` list whenever a step reads one of these:
+
+| Needed | Default view | `view: "full"` |
+|---|---|---|
+| Summary, description, labels, status name | Returned | Returned |
+| `parent`, `subtasks`, `issuelinks` (blockers) | Left out | Returned |
+| `issuetype` | Returned by a search, left out by `getJiraIssue` | Returned |
+| `status.statusCategory.key` | Left out, name only | Returned |
+| `assignee.accountId` | Left out, name only | Returned |
+| Comments | Left out | Left out: use `listJiraIssueComments` |
+
+A missing `issuelinks` field in the default view is not proof that a ticket has no blockers, and a missing `comment` field is not proof that it has no comments.
+
+### Setting fields: pass a list
+
+`createJiraIssue`, `editJiraIssue` and `transitionJiraIssue` take `fields` as a **list**, one entry per field, each with one selector (`id`, `key` or `name`) and a `value`: `fields: [{"id": "fixVersions", "value": [{"name": "<release>"}]}, {"id": "priority", "value": {"id": "2"}}]`. The input is a list, so the older `{"fixVersions": [...]}` object shape does not fit it. Each entry replaces the field's whole value, so send the full list for labels and other multi-value fields.
 
 ---
 
@@ -170,11 +201,12 @@ Concrete Atlassian MCP tools for each neutral operation (this workspace's connec
 
 `tld-writeup` posts the standardized completion comment and writes the machine-readable handoff. On Jira:
 
-- **Post/update the comment idempotently.** Use `addCommentToJiraIssue` with `contentFormat: markdown`. The
+- **Post/update the comment idempotently.** Use `addOrEditJiraIssueComment` with `contentFormat: markdown`. The
   comment's first line is the marker `# <KEY> complete — <title>` and its Handoff block carries
-  `Run: <session id>`. To avoid duplicates, read existing comments first (`getJiraIssue` with the `comment`
-  field), find the one bearing this ticket's marker **and** the same `Run:` id, and if present pass its
-  `commentId` to update in place; otherwise add a new comment. Exactly one completion comment per ticket +
+  `Run: <session id>`. To avoid duplicates, read existing comments first
+  (`listJiraIssueComments`; page with `startAt` until `isLast` is true), find the one bearing this ticket's
+  marker **and** the same `Run:` id, and if present pass its `id` as `commentId` to update in place;
+  otherwise add a new comment. Exactly one completion comment per ticket +
   run.
 - **Write the handoff into the shared checklist.** The Handoff field names are the existing checklist keys
   (`handoff_state`, `handoff_validation_summary`, `handoff_changed_files_summary`, `handoff_token_usage`,
@@ -188,10 +220,10 @@ Concrete Atlassian MCP tools for each neutral operation (this workspace's connec
 `tld-audit` records its **low/medium non-blocker** findings as one standardized, machine-aggregatable
 comment per ticket. On Jira:
 
-- **Post/update idempotently.** Use `addCommentToJiraIssue` with `contentFormat: markdown`. The comment's
+- **Post/update idempotently.** Use `addOrEditJiraIssueComment` with `contentFormat: markdown`. The comment's
   first line is the marker `# <KEY> audit findings — non-blockers`. To avoid duplicates, read existing
-  comments first (`getJiraIssue` with the `comment` field), find the one bearing this marker, and if present
-  pass its `commentId` to update in place; otherwise add a new comment. Exactly one audit-findings comment
+  comments first (`listJiraIssueComments`; page with `startAt` until `isLast` is true), find the one bearing
+  this marker, and if present pass its `id` as `commentId` to update in place; otherwise add a new comment. Exactly one audit-findings comment
   per ticket, updated on every re-run (not one per run, not one per finding).
 - **The shape** carries a `Summary: <N> findings · <O> open · <R> resolved` line and a fixed-column table
   (`id | severity | status | location | summary`). The marker line and the `Summary:` line are the stable
@@ -207,7 +239,7 @@ comment per ticket. On Jira:
 | `## Order` text list as source of truth | Order is drag-rank; no canonical text | Declare Jira rank authoritative. A future reconcile is out of scope. |
 | Label create + "fail on unknown label" | Free-text labels, no registry | Typo labels do not error; bootstrap is a no-op. |
 | Five status classes | Three status categories | Done vs Canceled told apart by name, not category. |
-| Direct status field write | Status changes go through workflow transitions | Use `getTransitionsForJiraIssue` → `transitionJiraIssue`, not a field set. |
+| Direct status field write | Status changes go through workflow transitions | Use `listJiraIssueTransitions` → `transitionJiraIssue`, not a field set. |
 | Flat Milestone → Ticket model | Story → Sub-task here | Tickets are Sub-tasks; only a Story's sub-tasks are TLD tickets. Sibling Tasks/Bugs/Stories are not picked up by the pipeline unless modeled as the milestone Story itself. |
 | Milestone `sortOrder` | Story rank / backlog order | Milestone order = Story rank; reorder by dragging in the backlog. |
 

@@ -90,7 +90,7 @@ This skill's ticket and milestone operations are written using neutral adapter n
     "Issue tracker '{tracker}' is not supported by the TLD skills. Supported: Jira, Linear. See LIMITATIONS.md."
   Do not invent an adapter.
 
-**Comment operation.** Autoland posts ticket comments (park reasons in §2, merge receipts in §1.9). Resolve it explicitly: on **Linear** use the comment-create call; on **Jira** use `addCommentToJiraIssue`. Comments are best-effort — a failed post is noted in the report and never aborts a run.
+**Comment operation.** Autoland posts ticket comments (park reasons in §2, merge receipts in §1.9). Resolve it explicitly: on **Linear** use the comment-create call; on **Jira** use `addOrEditJiraIssueComment`. Comments are best-effort — a failed post is noted in the report and never aborts a run.
 
 **Test-command guard.** If `Test Commands.Backend` is the literal string `skip` (case-insensitive), ABORT the whole run — autoland's merge gate is "tests green," and a `skip` campaign has no test signal to gate on. Recommend `/npc-partial` or `/npc-full` and exit before touching any ticket.
 
@@ -247,7 +247,7 @@ Run `gh pr checks {url} --watch --fail-fast`, invoked with the Bash tool's own `
 `gh pr merge {url} --squash --delete-branch`.
 
 - **Merge succeeds** → confirm it before believing it: re-read the PR state (`gh pr view {url} --json state,mergedAt,mergeCommit`) and treat it as merged only when GitHub itself reports `MERGED`. Then, and only then:
-  1. **Mark the ticket Done** in the tracker (Linear: `save_issue` state Done; Jira: `getTransitionsForJiraIssue` → `transitionJiraIssue` to a `done`-category status).
+  1. **Mark the ticket Done** in the tracker (Linear: `save_issue` state Done; Jira: `listJiraIssueTransitions` → `transitionJiraIssue` to a `done`-category status).
   2. Post a ticket comment with the PR URL and the merge commit SHA.
   3. Record as **merged** in the run report.
   If the merge command returns success but the state re-read does not say `MERGED`, treat it as unknown → PARK (rule 3). Do not mark the ticket Done on an unconfirmed merge.

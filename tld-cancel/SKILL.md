@@ -71,7 +71,7 @@ If the user's response is ambiguous or any non-Yes value, default to **No**. Onl
 
 ### 4. Resolve the Canceled status
 
-> **Jira path:** "Canceled" is a Done-category status told apart by name (e.g. `Canceled`, `Won't Do`, `Rejected`). Call `getTransitionsForJiraIssue` for the sub-task and pick the transition whose target status is in the `done` category and reads as a cancel status; apply it with `transitionJiraIssue`. If the workflow has no cancel-style status, HARD STOP with the same advice (use `/tld-skip`, or add a cancel status). There is no `## Order` text to edit — a canceled Sub-task is simply skipped by status. See docs/JIRA.md § Statuses. The Linear steps below do not apply.
+> **Jira path:** "Canceled" is a Done-category status told apart by name (e.g. `Canceled`, `Won't Do`, `Rejected`). Call `listJiraIssueTransitions` for the sub-task and pick the transition whose target status is in the `done` category and reads as a cancel status; apply it with `transitionJiraIssue`. If the workflow has no cancel-style status, HARD STOP with the same advice (use `/tld-skip`, or add a cancel status). There is no `## Order` text to edit — a canceled Sub-task is simply skipped by status. See docs/JIRA.md § Statuses. The Linear steps below do not apply.
 
 Call `list_issue_statuses` for the configured team. Scan the returned states for one whose `type` is `canceled` (or whose `name` is `Canceled`, case-insensitive).
 

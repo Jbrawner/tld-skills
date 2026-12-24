@@ -80,7 +80,7 @@ Record the choice.
 
 ### 6. Create the milestone (first pass — placeholder Order)
 
-> **Jira path:** the milestone is a **Story** (`createJiraIssue`, issuetype `Story`) and its tickets are **Sub-tasks** under it (`parent` = the Story key), created in the intended order. There is no `## Order` section or six-section description to author — order is the Sub-tasks' native rank. Skip the Order-rewrite step entirely. See docs/JIRA.md § Milestone and ordering. The template and `save_milestone` call below are Linear-only.
+> **Jira path:** the milestone is a **Story** (`createJiraIssue`, `issueType: "Story"`) and its tickets are **Sub-tasks** under it (`parent` = the Story key), created in the intended order. There is no `## Order` section or six-section description to author — order is the Sub-tasks' native rank. Skip the Order-rewrite step entirely. See docs/JIRA.md § Milestone and ordering. The template and `save_milestone` call below are Linear-only.
 
 Call `save_milestone` with:
 
