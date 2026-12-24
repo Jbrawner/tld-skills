@@ -126,7 +126,7 @@ Read any files explicitly referenced in the ticket description (pattern refs, ex
 
 Matt's bot builds the team presentation from the pictures on each ticket. A ticket that changes something visible gets a before screenshot now, before any code changes. `/tld-full-auto` adds the after screenshot and the storyboard at its verified checkpoint, before the commit; `/tld-commit` or `/tld-pr` adds them right after the commit for a ticket that did not run through full-auto. All three go to the ticket through `/attach-mockups`.
 
-**1. Is it a visible change?** Read `Frontend directory`, `Landing directory` and, when the campaign has the line, `Mobile directory` from `.tld/campaign.md` → Stack. The ticket is a visible change when any path in its "Files to Create/Modify" sits under one of those folders; a blank field matches nothing. Any other ticket is not a visible change: take no pictures and skip the rest of this step.
+**1. Is it a visible change?** Read `Frontend directory`, `Landing directory` and, when the campaign has the line, `Mobile directory` from `.tld/campaign.md` → Stack. The ticket is a visible change when any path in its "Files to Create/Modify" sits under one of those folders; a blank field matches nothing, and a file no visitor sees (a README, a changelog, `VERSION`, a test) never counts. Any other ticket is not a visible change: take no pictures and skip the rest of this step.
 
 **2. The pictures folder.** `$(git rev-parse --git-common-dir)/ticket-pictures/<KEY>/`. It sits inside git, so nothing in it is ever committed, and every worktree of the repo shares it, so the later steps find it wherever they run. If it already holds this ticket's before pictures (a resumed ticket), keep them, take none, and go to step 8.
 
@@ -182,7 +182,7 @@ Skip for manual-QA tickets. For code tickets, pick which option to mark **(Recom
 - Ticket description or AC mentions any of: `endpoint`, `route`, `RLS`, `policy`, `migration`, `auth`, `permission`, `secret`, `credentials`
 - "Files to Create/Modify" lists 5 or more files
 
-Evaluate `/tld-build` first, then `/tld-write-tests`. If no flip rule matches, the default stays `/tld-full-auto`. Only one option gets the marker. Never mark `/npc-partial` **in the TLD-ticket options block** — it is listed last there because it skips testing and is rarely the right call for real implementation tickets. (The NPC-ticket options block does intentionally mark `/npc-partial` as Recommended — see "Flow selection (TLD vs NPC)" below; that is not a contradiction with this rule, it is the NPC-ticket case being handled separately.) Do not add a "Why recommended" line. The existing "Best for:" lines already explain the tradeoff.
+Evaluate `/tld-build` first, then `/tld-write-tests`. If no flip rule matches, the default stays `/tld-full-auto`. Only one option gets the marker. A docs ticket has its own options block, where `/tld-docs` is always the recommended one. Do not add a "Why recommended" line. The existing "Best for:" lines already explain the tradeoff.
 
 `/tld-audit` is recommended at build-time (see `/tld-build`'s post-implementation hint), not at setup-time — it only has signal once a diff exists. Do not include it as a setup-time flip target.
 
@@ -244,23 +244,20 @@ Then tell the user:
     7. Any other combination (including a ticket with only one of the two labels that doesn't match a rule above) → omit the hint line entirely.
     Skip the hint line entirely if neither label is present (the recommendation line itself is already omitted in that case).
 
-### Canonical paste-block: Flow selection (TLD vs NPC)
+### 9a. Docs or code ticket
 
-**Classify the ticket as TLD or NPC before rendering the options block.**
+**Decide whether this is a docs ticket or a code ticket.** Go by the files, never by the label or the title.
 
-Read `.tld/campaign.md` for `Test Commands.Backend` (the canonical signal).
+**Docs ticket** — only words change, and every file is one of these:
+1. A file people read: `.md`, `.mdx`, `.txt`, a changelog, or the `VERSION` file that goes with it. A file Claude or a program follows (a `SKILL.md`, a `CLAUDE.md`, a prompt, `.tld/campaign.md`) is code, whatever its ending.
+2. A file that holds text people see (a locale catalog, a page, a component, an email), where only the visible words change. The code, markup, keys and settings around them stay as they are.
+3. A test that checks that exact text.
 
-**NPC ticket** — classify as this if BOTH:
-1. `Test Commands.Backend` is the literal string `skip` (case-insensitive).
-2. The ticket scope is content/docs only — no files in `Stack.Backend directory`, `Stack.Frontend directory`, or paths matching `migrations/`, `supabase/`, `api/`, `auth/`, `rls/`. "Files to Create/Modify" lists only `.md`, `.mdx`, `.txt`, `.json` content files, README updates, or files under a marketing/landing surface.
+**Code ticket** — everything else, any ticket that names no files, and any ticket where you are not sure.
 
-**TLD ticket** — everything else (the default).
+A docs ticket is a docs ticket even when step 8 called it manual-QA: docs tickets often say "no code changes". Say which one this is in the output, then present the matching options block.
 
-When the classification is NPC, render the options block with `/npc-partial` as position 1 (recommended) and `/tld-build` as position 2. When the classification is TLD, keep the standard ordering with `/npc-partial` listed last.
-
-Then present the options block based on the ticket type classification from step 8 AND the TLD/NPC flow-selection above.
-
-**If ticket is a CODE ticket AND classification is TLD, present:** (apply the `(Recommended)` marker from step 9 to exactly one of options 1, 2, or 3 — never more than one)
+**If it is a CODE ticket, present:** (apply the `(Recommended)` marker from step 9 to exactly one of options 1, 2, or 3 — never more than one)
 
 ---
 
@@ -278,27 +275,23 @@ Then present the options block based on the ticket type classification from step
 >    Best for: landing pages, marketing UI, frontend-only work where tests add no value
 >    Flow: build → run-test (manual QA only) → next
 
-> **4.** /npc-partial — build → diff-review pause → commit → next, skipping tests
->    Best for: Small text change, things that have no functionality impact
->    Rarely the right call for real implementation tickets — prefer 1, 2, or 3.
+Type **1**, **2**, or **3** to proceed.
 
-Type **1**, **2**, **3**, or **4** to proceed.
-
-**If ticket is a CODE ticket AND classification is NPC, present:**
+**If it is a DOCS ticket, present:**
 
 ---
 
 **What's next?**
 
-> **1.** /npc-partial — build → diff-review pause → commit → next, skipping tests (Recommended)
->    Best for: Small text change, things that have no functionality impact
+> **1.** /tld-docs — edit, run only the tests that read those files, show the diff, commit on your approval (Recommended)
+>    Best for: docs, changelogs, help text, labels and copy
 
-> **2.** /tld-build — build directly, then verify manually
->    Best for: NPC scope but you want a closer look before committing
+> **2.** /tld-full-auto {TICKET-ID} — the same edit and tests, stopping before the commit
+>    Best for: running it alongside other tickets
 
 Type **1** or **2** to proceed.
 
-**If ticket is a MANUAL-QA ticket, present:**
+**If it is a MANUAL-QA ticket and not a docs ticket, present:**
 
 ---
 

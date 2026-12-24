@@ -49,7 +49,7 @@ Four places, and in each one a merge has already been confirmed:
 | The composed `/tld-goal-handoff` goal | The Story mark, after `gh pr merge --squash` | A `gh pr view` re-read returns state `MERGED`; the Sub-tasks and then the Story are closed out |
 | `scripts/tld-loop.sh --merge` | The wrapper's landing phase, after its own squash-merge | A `gh pr view` re-read returns state `MERGED`; red, ceiling-hit, and unconfirmable all refuse the merge and mark nothing. The flag is per-run permission, and the inner Claude runs stay hard-denied `git push`/`gh` on every path. |
 
-Everything else — `/tld-commit`, `/tld-run-test`, `/tld-pr`, `/npc-partial`, and
+Everything else — `/tld-commit`, `/tld-run-test`, `/tld-pr`, `/tld-docs`, and
 `scripts/tld-loop.sh` without `--merge` — sets the pre-merge status or leaves the ticket In Progress. There is one narrow exception for tickets that produce no code at
 all; it is defined below and is claimed by outcome, never by label.
 

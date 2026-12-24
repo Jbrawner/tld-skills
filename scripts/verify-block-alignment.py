@@ -54,8 +54,12 @@ BLOCKS: list[tuple[str, str]] = [
         "local-DB safety check",
     ),
     (
-        "Flow selection (TLD vs NPC)",
-        "**Classify the ticket as TLD or NPC before rendering the options block.**",
+        "Docs or code ticket",
+        "**Decide whether this is a docs ticket or a code ticket.**",
+    ),
+    (
+        "Affected tests only",
+        "**Run only the affected tests.**",
     ),
     (
         "Required workspace labels",

@@ -93,6 +93,14 @@ If the Full command is also empty, stop and output:
 
 Use the resolved command for any test run in this skill. Do not invent commands.
 
+**Run only the affected tests.** The whole suite runs once, before the PR (`/tld-gate` or `/tld-pr`), not on every ticket.
+
+1. **Find them.** The test files this ticket adds or changes, plus every test file that imports or names a changed file (`git grep -lF '<name>' -- '*.test.*' '*.spec.*'`; Vitest's `related` and Jest's `--findRelatedTests` follow imports for you).
+2. **Narrow the resolved command to those files.** Keep its prefix (`. <file> &&`), its build step and its worker limit, and pass the paths to the test runner.
+3. **Run the whole resolved command instead** when the change touches a migration, code many features share (a hook, a helper, a common component), test setup, config or a dependency; when step 1 finds nothing; or when the runner cannot take file paths.
+
+A docs ticket runs the tests `/tld-docs` step 4 finds, and no others. In the output, say which tests ran: "affected tests, {n} files" or "whole suite, because {reason}".
+
 **1e. Local DB safety check.**
 
 **Run the local-DB safety check before any test command or destructive database operation.**
@@ -184,7 +192,7 @@ Do NOT:
 
 ### 4. Pre-verify
 
-After making fixes, run the resolved test command from step 1d locally to check if things look better. This isn't the official verification (that's `/tld-run-test`), just a sanity check.
+After making fixes, run the affected tests from step 1d locally to check if things look better. This isn't the official verification (that's `/tld-run-test`), just a sanity check.
 
 If your fix didn't resolve the failure, diagnose further. Don't just keep making changes blindly — understand why the fix didn't work.
 

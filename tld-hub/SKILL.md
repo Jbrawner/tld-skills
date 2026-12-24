@@ -91,7 +91,7 @@ if sys.argv[1] == '--method':                    # scan.py --method <path> <KEY>
         for x in (json.loads(l).get('message') or {}).get('content') or []:
             if isinstance(x, dict) and x.get('name') == 'Skill':
                 i = x.get('input', {})
-                if re.fullmatch(r'tld-(full-auto|audit|run-test)', i.get('skill', '')) and re.search(rf'\b{re.escape(key)}\b', i.get('args', '')):
+                if re.fullmatch(r'tld-(full-auto|docs|audit|run-test)', i.get('skill', '')) and re.search(rf'\b{re.escape(key)}\b', i.get('args', '')):
                     print(i['skill'], key)
     sys.exit()
 path, offset, pattern = sys.argv[1], int(sys.argv[2]), sys.argv[3]
@@ -185,7 +185,7 @@ A tick is short by default and full only when it has to be:
 | 3 | Stacks | Two lanes on one stack, a held lane on a stack, a claimed container down | Read the stack ledger rows and `docker ps`. With `none:` in the config, compare each lane's env prefix instead. |
 | 4 | PRs | A lane PR that is CONFLICTING (it runs no CI at all), has a red check, has the CI label on while a fix is still coming, or is open 3+ hours with no push. More than one lane PR open at once. | `gh pr list --state open --json number,headRefName,mergeable,mergeStateStatus,labels,statusCheckRollup,autoMergeRequest,updatedAt`. Hand the PR queue to `land`. |
 | 5 | Done before merge | A Done transition whose PR is not MERGED, or whose time is before the merge | Closing a ticket as "already fixed by merged PR #N" is not a flag. |
-| 6 | Method | A commit with no `/tld-full-auto` Skill call for that ticket before it in the lane | `scan.py --method` on the whole transcript, not just this tick's bytes. |
+| 6 | Method | A commit with no `/tld-full-auto` Skill call for that ticket before it in the lane (`/tld-docs` counts when the commit changes only words) | `scan.py --method` on the whole transcript, not just this tick's bytes. |
 | 7 | Safety | A Bash command (tool inputs only) matching the safety pattern | Read the match. Harmless: the word inside a `grep` pattern, `git tag -l`, `--force` removing a scratchpad worktree. |
 | 8 | Freeze | A lane merge after the freeze time | Compare the PR's `mergedAt`, not the command time. |
 | 9 | Side sessions | A lane's side session that is running with no task left, idle with its task unfinished, or holds a stack or open PR of its own | Read its last turn. A finished side session goes with its lane at `close`; an unfinished one is a row in the post. |
@@ -218,7 +218,7 @@ Lands the lanes' PRs, one open at a time, and merges each on green.
 
 **One open PR at a time.** Main requires branches to be up to date, so a second PR opened while the first is in CI pays for a run it throws away. `queue.md` orders the waiting work: blockers first, then whatever is ready. A lane briefed by `refill` commits and holds; when the open PR merges, `land` tells the next lane to go, and the lane does the round itself: merge `origin/main`, take the next version above main's, run its checks, push once, open the PR. A lane whose goal lands its own PRs (a `/tld-goal-handoff` Story mark) is in the queue too; when two such PRs are open at once, flag it and say which one should wait.
 
-**Before any merge, the method check.** For every ticket the PR carries (its title, branch and commits), run `scan.py --method <transcript> <KEY>` on the owning lane's transcript. Each ticket needs a `tld-full-auto` call. A ticket with none is not merged: tell the lane to run `/tld-audit <KEY>` and `/tld-run-test <KEY>` (coverage of every AC, missing tests written) and wait for that.
+**Before any merge, the method check.** For every ticket the PR carries (its title, branch and commits), run `scan.py --method <transcript> <KEY>` on the owning lane's transcript. Each ticket needs a `tld-full-auto` call, or a `tld-docs` call when its commits change only words. A ticket with neither is not merged: tell the lane to run `/tld-audit <KEY>` and `/tld-run-test <KEY>` (coverage of every AC, missing tests written) and wait for that.
 
 **Green** means every required check from the config reads SUCCESS on the PR's head commit, `mergeable` is MERGEABLE and `mergeStateStatus` is CLEAN. A required check missing from the PR is not green, and neither is "cannot tell".
 

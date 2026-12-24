@@ -152,14 +152,14 @@ Otherwise say in one line which named database the commands reach and what set i
 
 ### 6. Re-run tests
 
-The work is supposed to be verified, but the tree may have changed since. Re-run tests to confirm green before landing.
+Each ticket on this branch was verified with its affected tests only. This is the one whole run before the PR.
 
 **Resolve the test command:**
 
 Determine the affected directory scope:
 1. Collect the union of:
    a. Files listed in the ticket's "Files to Create/Modify" section.
-   b. Uncommitted paths from `git diff --name-only` and `git diff --name-only --cached`, plus files in this ticket's unpushed commits.
+   b. Uncommitted paths from `git diff --name-only` and `git diff --name-only --cached`, plus every file this branch changes (`git diff --name-only origin/{default}...HEAD`).
 2. Classify the scope against campaign Stack paths:
    - All affected paths under `Stack.Backend directory` → backend-only.
    - All affected paths under `Stack.Frontend directory` → frontend-only.
@@ -176,7 +176,16 @@ If the chosen command is empty, fall back to the Full command.
 If the Full command is also empty, stop and output:
   "No test command defined in .tld/campaign.md Test Commands. Run /campaign-edit to set one."
 
-Run the resolved command. Capture full output.
+**Then run, by the first row that fits:**
+
+| The branch | What runs here |
+|---|---|
+| Only words change in it (every file is on `/tld-docs` step 2's list) | The tests `/tld-docs` step 4 finds for the branch's files, plus each CI job the repo runs for those paths. No whole suite. |
+| `/tld-gate` already passed every suite on this exact tree: nothing is uncommitted, and each suite has a `0` in `$(git rev-parse --git-dir)/tld-gate/$(git rev-parse HEAD^{tree})/` | Nothing. Report the gate's results. |
+| Step 3 recorded `{behind}` > 0 | The affected tests now (found the way `/tld-build` step 1b does). The whole resolved command runs after the rebase, step 9 item 4e, on the code that will be pushed. |
+| Anything else | The whole resolved command, now. |
+
+Capture full output, and say in step 8 which row applied.
 
 **If tests fail, STOP — do NOT commit, push, or open a PR.** Report the failures and present:
 
@@ -270,7 +279,7 @@ When you present the "What's next?" options at the end of your output, the user 
 
 Only after explicit user approval, in this order:
 
-1. **Commit (only if there is uncommitted ticket work):** stage just this ticket's files (`git add [specific files]` — only files related to this ticket, plus the changelog from step 7 if updated; never `git add -A`/`.`, never stage a pre-existing dirty path recorded in step 4). Commit using the `Pattern` from `.tld/campaign.md`'s Commit format section, ticket ID + title substituted, ` — TLD verified` appended. Include the campaign's `Co-author` trailer if non-empty; omit it if blank. Never `--amend`. If a pre-commit hook fails, fix the cause and make a NEW commit; do not bypass the hook.
+1. **Commit (only if there is uncommitted ticket work):** stage just this ticket's files (`git add [specific files]` — only files related to this ticket, plus the changelog from step 7 if updated; never `git add -A`/`.`, never stage a pre-existing dirty path recorded in step 4). Commit using the `Pattern` from `.tld/campaign.md`'s Commit format section, ticket ID + title substituted, ` — TLD verified` appended (` — docs` for a docs ticket). Include the campaign's `Co-author` trailer if non-empty; omit it if blank. Never `--amend`. If a pre-commit hook fails, fix the cause and make a NEW commit; do not bypass the hook.
 2. **Verify the commit succeeded** (or that the tree was already committed).
 3. **After screenshots (only for a ticket item 1 committed, when it is a visible change):** take them now, right after the ticket's commit and before any rebase, the way `/tld-commit` step 6a parts 1 to 3 describe, and note the before commit by part 4's rule at the same time. A ticket an earlier `/tld-commit` landed already has its pictures; leave them. When the ticket's pictures folder already holds an after screenshot for every screen in its `screens.tsv` (`/tld-full-auto` took them at its verified checkpoint, the check in `/tld-commit` step 6a part 2), take none here, and item 8 renders nothing.
 4. **Sync onto the latest {default} (only if step 3, Branch safety, recorded `{behind}` > 0):**
@@ -278,7 +287,7 @@ Only after explicit user approval, in this order:
    b. **Clean rebase** → continue to item 5.
    c. **Conflict ONLY in `Changelog path` file(s)** → auto-resolve: keep `{default}`'s released entries AND re-apply this branch's new entry stacked directly above them; set this branch's version header strictly above `{default}`'s current top version (main released 0.18.0 and branch was 0.18.0 → 0.19.0; branch already 0.15.0 vs main 0.14.1 → keep 0.15.0). Bump the matching version file(s) (package.json, etc.) to the same number. `git add` the resolved files, then `git rebase --continue`.
    d. **Any conflict outside the changelog, or a changelog conflict you cannot mechanically resolve** → `git rebase --abort`, STOP, and report the conflicting files for the user to resolve manually. Never force anything.
-   e. After a successful rebase, **re-run the test command** (from step 6) to confirm the branch still passes on the new base. If tests fail, STOP and report — do not push.
+   e. After a successful rebase, **run the whole test command** (step 6; for a branch where only words change, that row's tests) on the new base. If tests fail, STOP and report — do not push.
 5. **Move the ticket to the pre-merge status** via `save_issue`, and at a Story's end every ticket step 2b found landing with this PR. Resolve the status name per [docs/DONE_MEANS_MERGED.md](../docs/DONE_MEANS_MERGED.md) § The pre-merge status — never hardcode a name, and never fall back to Done when no pre-merge status exists (leave the ticket In Progress and say so). **Do not set a done-category status here under any circumstance:** this skill stops at an open PR, so no merge has been confirmed.
 6. **Push the feature branch** to its remote (`git push -u origin {branch}`). Never force-push.
 7. **Open the PR ready for review** with `gh pr create --base {default} --head {branch}`, title `[TICKET-ID] — [title]` (at a Story's end `[STORY-KEY] — [story title]`, and the body lists every ticket on the branch), and a body that summarizes what changed, lists the test results, links the ticket, and notes "TLD verified." Capture the PR URL. If the repo gates CI on a label (lab-inventory's `ci:run`), add it now: the branch is verified locally and this is the last push, so CI runs once. **Draft is only for work that is not finished**, and this skill runs on finished work. `ci:run` is a switch, not a one-shot: while it is on, every push re-runs the full suite. So if a fix has to follow (a red CI job, a review change), remove the label before that push (`gh pr edit <N> --remove-label ci:run`) and re-add it once the branch is done.

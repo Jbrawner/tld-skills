@@ -129,7 +129,15 @@ If the chosen command is empty, fall back to the Full command.
 If the Full command is also empty, stop and output:
   "No test command defined in .tld/campaign.md Test Commands. Run /campaign-edit to set one."
 
-Run the resolved command. Capture full output.
+**Run only the affected tests.** The whole suite runs once, before the PR (`/tld-gate` or `/tld-pr`), not on every ticket.
+
+1. **Find them.** The test files this ticket adds or changes, plus every test file that imports or names a changed file (`git grep -lF '<name>' -- '*.test.*' '*.spec.*'`; Vitest's `related` and Jest's `--findRelatedTests` follow imports for you).
+2. **Narrow the resolved command to those files.** Keep its prefix (`. <file> &&`), its build step and its worker limit, and pass the paths to the test runner.
+3. **Run the whole resolved command instead** when the change touches a migration, code many features share (a hook, a helper, a common component), test setup, config or a dependency; when step 1 finds nothing; or when the runner cannot take file paths.
+
+A docs ticket runs the tests `/tld-docs` step 4 finds, and no others. In the output, say which tests ran: "affected tests, {n} files" or "whole suite, because {reason}".
+
+Capture full output.
 
 **If tests fail:**
 
@@ -167,10 +175,10 @@ If tests pass, show the user what will be committed:
 [list each file with a one-line note on what changed]
 
 ### Test results
-All [N] tests passing
+All [N] tests passing ([affected tests, n files | whole suite, because ...])
 
 ### Commit message
-[resolved from .tld/campaign.md Commit format Pattern, with the ticket ID and title substituted in, and ` — TLD verified` appended]
+[resolved from .tld/campaign.md Commit format Pattern, with the ticket ID and title substituted in, and ` — TLD verified` appended (` — docs` for a docs ticket)]
 
 ### Pictures
 [visible change: "After the commit (commit and progress only): after screenshots of [screens], a storyboard each, all uploaded to the ticket." — or, when /tld-full-auto already took an after screenshot of every screen: "Already taken by /tld-full-auto: no new pictures; the upload only, which skips what is already there." — or "Not a visible change: no pictures."]
@@ -216,7 +224,7 @@ When you present the "What's next?" options at the end of your output, the user 
 Only after the user picks a landing mode (Commit only or Commit and progress):
 
 1. Stage the relevant files: `git add [specific files]` — only files related to this ticket
-2. Commit using the `Pattern` from `.tld/campaign.md`'s Commit format section, substituting the ticket ID and title (append ` — TLD verified`). If the campaign's `Co-author` field is non-empty, include that line in the commit trailer; if blank, omit it.
+2. Commit using the `Pattern` from `.tld/campaign.md`'s Commit format section, substituting the ticket ID and title (append ` — TLD verified`, or ` — docs` for a docs ticket). If the campaign's `Co-author` field is non-empty, include that line in the commit trailer; if blank, omit it.
 3. Verify the commit succeeded
 
 **Push the branch after committing**, then do NOT open a PR. Push the current feature branch so the work is durable and ready for review — never push to the default branch, never force-push. Opening the PR stays `/tld-pr`'s job (the story-end landing) or the user's own. Note: each push may trigger CI / GitHub Actions — that's expected. **Exception:** if a PR is already open for this branch, do NOT push automatically — stop, tell the user a PR is open, and let them decide (they'll say whether to push). Check with `gh pr view` (or `gh pr list --head <branch>`) if unsure whether one exists.
@@ -225,7 +233,7 @@ Only after the user picks a landing mode (Commit only or Commit and progress):
 
 Matt's bot builds the team presentation from the pictures on each ticket. Right after the ticket's commit, a ticket that changes something visible gets its after screenshots and a storyboard, and all its pictures go to the ticket through `/attach-mockups`' upload script. This runs in **Commit and progress** mode only: a commit-only checkpoint is not the ticket's last commit, so it takes no pictures. Every part keeps a file that already exists, so running this step again sends the same files and the upload skips each one.
 
-**1. Is it a visible change?** The same test as `/tld-setup` step 7a: a file in the ticket's "Files to Create/Modify" or in its commit sits under the campaign's `Frontend directory`, `Landing directory` or, when the campaign has the line, `Mobile directory`. Not a visible change: take no pictures, upload nothing, and say so in step 8.
+**1. Is it a visible change?** The same test as `/tld-setup` step 7a: a file in the ticket's "Files to Create/Modify" or in its commit sits under the campaign's `Frontend directory`, `Landing directory` or, when the campaign has the line, `Mobile directory`, leaving out the files that step says never count. Not a visible change: take no pictures, upload nothing, and say so in step 8.
 
 **2. The pictures folder and its screens.** `P="$(cd "$(git rev-parse --git-common-dir)" && pwd)/ticket-pictures/<KEY>"`, the folder `/tld-setup` saved the before pictures in. Its `screens.tsv` gives each screen's slug and page path, one per line. With no `screens.tsv` (the ticket was set up before `/tld-setup` took pictures), choose the screens and slugs the way `/tld-setup` step 7a part 4 does and write the file now; those screens have no before picture.
 
