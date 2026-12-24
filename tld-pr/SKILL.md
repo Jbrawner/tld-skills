@@ -12,7 +12,7 @@ description: |
 
 # TLD PR
 
-Land a verified ticket: commit → move to the pre-merge status → push → open a pull request, and **stop before merge.** This is the TLD family's deliberate "you own the landing" step — `/tld-full-auto` leaves a verified, uncommitted checkpoint, and `tld-pr` is how you ship it once your manual check passes. It also works after `/tld-partial-auto`, `/tld-run-test`, or `/tld-commit` have already committed (it will skip the commit and just push + open the PR).
+Land a verified ticket: commit → move to the pre-merge status → push → open a pull request, and **stop before merge.** This is the TLD family's deliberate "you own the landing" step — `/tld-full-auto` leaves a verified, uncommitted checkpoint, and `tld-pr` is how you ship it once your manual check passes. It also works after `/tld-run-test` or `/tld-commit` have already committed (it will skip the commit and just push + open the PR).
 
 **Nothing pushes or opens a PR without your explicit approval at the gate. Merging is never automated.**
 
@@ -23,12 +23,12 @@ Land a verified ticket: commit → move to the pre-merge status → push → ope
 ## When to use this
 
 - Right after `/tld-full-auto` stops at its verified checkpoint on a standalone ticket, or on a Story's last ticket, and your manual check passed
-- After `/tld-partial-auto`, `/tld-run-test`, or `/tld-commit` committed locally and you now want a PR
+- After `/tld-run-test` or `/tld-commit` committed locally and you now want a PR
 - Any time the current ticket's work is verified and you want it committed (if needed), pushed, and PR'd
 
 Trigger phrases: `tld-pr`, "make a PR", "open a PR", "land it", "land the ticket", "push and PR".
 
-**Use `/tld-commit` instead** if you only want a local commit and no push/PR, and for every ticket of a Story but its last. **Use `/tld-next` instead** if the work is already committed *and* pushed and you just want to record the ticket as work-complete and move on without a PR.
+**Use `/tld-commit` instead** if you only want a local commit and no push/PR, and for every ticket of a Story but its last.
 
 ## Process
 
@@ -55,7 +55,7 @@ This skill's ticket and milestone operations are written using neutral adapter n
 
 ### 2. Resolve current ticket
 
-**Case A0 — same-session setup context (check this first):** if THIS session already ran a formal `/tld-setup` whose output carries the active ticket (ID, AC, Files to Create/Modify) and nothing since indicates the ticket changed — no `/tld-next`, `/tld-skip`, or `/tld-cancel` has run, and the user has not said otherwise — use that in-conversation context as the current ticket and skip the tracker query below. A session without that context falls through to the cases below unchanged.
+**Case A0 — same-session setup context (check this first):** if THIS session already ran a formal `/tld-setup` whose output carries the active ticket (ID, AC, Files to Create/Modify) and nothing since indicates the ticket changed — `/tld-skip` has not run, no other ticket was set up or landed since, and the user has not said otherwise — use that in-conversation context as the current ticket and skip the tracker query below. A session without that context falls through to the cases below unchanged.
 
 Resolve "me" via the tracker's current-user call, then query the configured project for issues that are In Progress AND assigned to me (see docs/JIRA.md for Jira, docs/ADAPTERS.md for Linear).
 
@@ -85,7 +85,7 @@ Otherwise it belongs to a Story (Jira: the Sub-task's parent Story; Linear: its 
 
 **Any open ticket → STOP before committing, pushing or opening anything:**
 
-  "{TICKET-ID} is part of {STORY-KEY} ({story title}), which still has open tickets: {open list}. A Story lands as one PR, after its last ticket. Commit this one with /tld-commit (choose "commit and progress"), then carry on with /tld-setup {first open ticket by rank}. To land the Story without one of its tickets, cancel that ticket (/tld-cancel) or move it out of the Story first."
+  "{TICKET-ID} is part of {STORY-KEY} ({story title}), which still has open tickets: {open list}. A Story lands as one PR, after its last ticket. Commit this one with /tld-commit (choose "commit and progress"), then carry on with /tld-setup {first open ticket by rank}. To land the Story without one of its tickets, cancel that ticket in the tracker or move it out of the Story first."
 
 Then end the turn. This is not an approval gate: no keyword and no picked option opens a PR mid-Story.
 
@@ -190,7 +190,7 @@ Run the resolved command. Capture full output.
 > **2.** Fix manually, then run /tld-pr again
 >    Best for: complex failures you want to debug yourself
 
-> **3.** /tld-side-quest — bail to something else and come back
+> **3.** /tld-skip — put the ticket back and work on something else
 >    Best for: need a detour to understand the issue
 
 Type **1**, **2**, or **3** to proceed.
@@ -245,8 +245,8 @@ Then present:
 > **1.** Approve — commit (if needed), push, and open the PR
 >    Best for: manual check passed, ready to land (no merge)
 
-> **2.** /tld-side-quest — handle a quick fix first
->    Best for: noticed polish to do before landing
+> **2.** /tld-ticket — file something you noticed, then come back to this gate
+>    Best for: polish that is not this ticket's work
 
 > **3.** Describe what looks wrong — I'll help fix it
 >    Best for: spotted something that needs correction
@@ -258,7 +258,7 @@ Type **1**, **2**, or **3** to proceed.
 **HARD STOP**, unless the pick already happened. If the message that invoked `/tld-pr` was itself a pick of an option naming a PR ("do the PR", "push and PR", a numbered option whose text says PR), the summary above is the gate and you continue straight to step 9 (see STANDARDS.md § Approval keyword set, "A pick is the approval"). Otherwise do NOT commit, push, or open a PR until the user explicitly approves. Wait for one of:
 - Any canonical approval keyword: "approve", "commit", "lgtm", "looks good", "ship it", "go", "proceed", or "1" (see STANDARDS.md § Approval keyword set) → proceed to step 9
 - User describes a problem → suggest `/tld-align` or a manual fix, then re-run `/tld-pr`
-- "2" or "side quest" → invoke `/tld-side-quest`, come back later with `/tld-pr`
+- "2" → invoke `/tld-ticket`, then come back to this gate
 
 **Do NOT interpret silence, partial responses, or questions as approval.**
 
@@ -284,7 +284,7 @@ Only after explicit user approval, in this order:
 7. **Open the PR ready for review** with `gh pr create --base {default} --head {branch}`, title `[TICKET-ID] — [title]` (at a Story's end `[STORY-KEY] — [story title]`, and the body lists every ticket on the branch), and a body that summarizes what changed, lists the test results, links the ticket, and notes "TLD verified." Capture the PR URL. If the repo gates CI on a label (lab-inventory's `ci:run`), add it now: the branch is verified locally and this is the last push, so CI runs once. **Draft is only for work that is not finished**, and this skill runs on finished work. `ci:run` is a switch, not a one-shot: while it is on, every push re-runs the full suite. So if a fix has to follow (a red CI job, a review change), remove the label before that push (`gh pr edit <N> --remove-label ci:run`) and re-add it once the branch is done.
 8. **Storyboard and upload (the same ticket as item 3):** `/tld-commit` step 6a parts 4 and 5, with `pr` set to this PR's number. When item 3 found every after screenshot already taken by `/tld-full-auto`, skip part 4 (its storyboards are done, without a PR number) and run part 5's upload only. Step 11 shows its result.
 
-**Do NOT merge the PR.** Merging stays with the user — this skill always stops at an open PR. "Merge" is the user's word for that step; only `/tld-autoland`, and `/tld-hub` for lane PRs, merge.
+**Do NOT merge the PR.** Merging stays with the user — this skill always stops at an open PR. "Merge" is the user's word for that step; only `/tld-hub`, for lane PRs, and a goal composed by `/tld-goal-handoff` merge.
 
 ### 10. Determine what's next
 
@@ -294,7 +294,7 @@ Runtime state lives in the tracker. From the current ticket's milestone:
 
 - **Next Todo ticket found** → next action is `/tld-setup {next-id}`.
 - **No next Todo in this milestone's Order** (every subsequent entry is work-complete or In Progress) → next action is `/tld-gate {milestoneId}` — substitute the milestone's actual `id`; never emit the literal `{milestoneId}`. If you cannot capture the id, fall back to a no-arg `/tld-gate` and warn the user explicitly.
-- **Order section malformed or missing** → note it (the work is already landed): "Landed {ticket} and opened the PR, but could not resolve the next ticket — the milestone Order section is malformed. Run /milestone-sync to repair it." Do not invoke `/milestone-sync` yourself.
+- **Order section malformed or missing** → note it (the work is already landed): "Landed {ticket} and opened the PR, but could not resolve the next ticket — the milestone Order section is malformed. Fix it by hand: one numbered line per ticket." Do not edit it yourself.
 
 ### 11. Output
 
@@ -306,7 +306,7 @@ Runtime state lives in the tracker. From the current ticket's milestone:
 - **PR:** [PR URL]  (ready for review, `ci:run` on where the repo uses it — not merged)
 - **Tracker:** [TICKET-ID] → [pre-merge status]  (not Done — Done is set after the merge)
 - **Pictures:** [the files item 3 and item 8 saved, or "taken by /tld-full-auto" when item 8 ran the upload only, and the upload's `Done:` line — or "Already landed by /tld-commit" — or "Not a visible change: no pictures." — or what is missing and why, with the command that fixes it]
-- **Closes out:** merge the PR, then run `/tld-dashboard` to see it as ready-to-close, or `/tld-gate [milestoneId]` to mark it Done
+- **Closes out:** merge the PR, then run `/tld-gate [milestoneId]` to mark it Done
 - **Next:** /tld-setup [next-id]   (or /tld-gate [milestoneId] if the milestone just completed)
 
 Review and merge the PR yourself when ready. Run `/clear` then the command above to start the next ticket.
@@ -321,13 +321,10 @@ Review and merge the PR yourself when ready. Run `/clear` then the command above
 > **1.** Start the next ticket with clean context (Recommended)
 >    Best for: PR is open, ready to move on — `/clear`, then run `/tld-setup {next-id}` (or `/tld-gate {milestoneId}` if the milestone just completed)
 
-> **2.** /tld-dashboard — review milestone progress first
->    Best for: want the big picture before continuing
-
-> **3.** Stay here to review/merge the PR
+> **2.** Stay here to review/merge the PR
 >    Best for: you want to look at the PR before doing anything else
 
-Type **1**, **2**, or **3** to proceed.
+Type **1** or **2** to proceed.
 
 **HARD STOP: After outputting the above, you are DONE. Do NOT merge the PR, do NOT invoke /tld-setup or any other skill. Wait for the user.**
 

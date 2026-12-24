@@ -14,8 +14,8 @@ description: |
   or security risk, an unfixable failure, drift, out-of-scope work, a non-local DB or a tracker
   error; MEDIUM and LOW findings become a ticket comment. Migration tickets are applied to the LOCAL
   database; tickets labeled `no-tests` or `build-only` skip test writing and verify as a regression
-  gate. Not for `skip` (content) campaigns, use /npc-partial or /npc-full; for the version with
-  review gates use /tld-partial-auto.
+  gate. Not for `skip` (content) campaigns, use /npc-partial; to review the tests before the build,
+  run the phase skills one by one.
 ---
 
 # TLD Full-auto
@@ -35,7 +35,7 @@ The contract, in one line: **call every phase skill in order, show every skill's
 
 Trigger phrases: `tld-full-auto`, `full auto`, `full-auto`, "hands off", "only stop if something goes wrong".
 
-**Use `/tld-partial-auto` instead** if you want the two human review gates (test-spec review after RED, manual QA before commit) *and* you want it to commit for you on approval. **Use `/npc-partial` or `/npc-full` instead** for content/doc tickets where the campaign test command is `skip` — full-auto refuses those because its core promise is a test-verified checkpoint. **`/tld-pr` is the follow-up** that lands the work full-auto leaves staged for you.
+**Run the phase skills one by one instead** (`/tld-setup`, `/tld-write-tests`, `/tld-build`, `/tld-run-test`) if you want to review the tests before the build and approve the commit at the end. **Use `/npc-partial` instead** for content/doc tickets where the campaign test command is `skip` — full-auto refuses those because its core promise is a test-verified checkpoint. **`/tld-pr` is the follow-up** that lands the work full-auto leaves staged for you.
 
 ## Inputs
 
@@ -88,7 +88,7 @@ This skill's ticket and milestone operations are written using neutral adapter n
 
 **Comment operation (full-auto-specific).** Full-auto posts ticket comments of its own (LOW-findings notes in §4, stop-reason comments in rule 4). The canonical Tracker-resolution block does not name a comment tool, so resolve it explicitly: on **Linear** use the comment-create call; on **Jira** use `addOrEditJiraIssueComment`. Every comment is best-effort — if the post fails, note it in the final report and keep moving; a lost comment never aborts a healthy run.
 
-If `Test Commands.Backend` is the literal string `skip` (case-insensitive), STOP — full-auto cannot deliver a test-verified checkpoint on a `skip` campaign. Recommend `/npc-partial` or `/npc-full` and exit before invoking any skill.
+If `Test Commands.Backend` is the literal string `skip` (case-insensitive), STOP — full-auto cannot deliver a test-verified checkpoint on a `skip` campaign. Recommend `/npc-partial` and exit before invoking any skill.
 
 #### 0.2 Local DB safety check
 
@@ -135,10 +135,10 @@ Invoke `/tld-setup` via the Skill tool — with the user's ticket ID argument if
 
 - If `/tld-setup` stops on its own error (no campaign, malformed Order section, tracker unreachable, nothing to do), the run stops with it — surface that output in the stop block.
 - If `/tld-setup` raises an interactive `AskUserQuestion` rather than stopping on an error — specifically the Mode-A "Ticket {ID} is already {Done|Canceled} — proceed with setup anyway?" prompt that fires when a passed ticket ID is already resolved — treat it as a STOP, NOT a gate covered by rule 2. Do not auto-answer it. Surface the question verbatim in the stop block and let the user decide.
-- If `/tld-setup` classifies the ticket as **NPC**, STOP — a no-test content flow belongs to the NPC variants; recommend `/npc-partial` or `/npc-full` in the stop block.
+- If `/tld-setup` classifies the ticket as **NPC**, STOP — a no-test content flow belongs to `/npc-partial`; recommend it in the stop block.
 - If `/tld-setup` classifies the ticket as **manual-QA**, run the **migration re-check** before honoring it. `/tld-setup` labels a ticket manual-QA when it has no "Files to Create/Modify" section — but a migration ticket is real code that just lacks that section. Classify the active ticket as a **migration ticket** if EITHER its description mentions `migration`, `schema`, a column / constraint / CHECK change, or `supabase migration(s)`; OR its file scope is `*.sql` under `supabase/migrations/` (or the campaign's migrations path).
    - **If it IS a migration ticket** → do NOT stop. Treat it as a code ticket on the **migration path**: steps 2–3 cover any automatable part (a paired edge-function change usually has `deno test`s), step 3 authors the migration SQL, and step 5 verifies it by applying to the LOCAL database and running a confirmation check (see §5). Remember this classification — steps 2, 3, and 5 below check for it.
-   - **If it is NOT a migration ticket** (a genuine human walkthrough) → STOP. Recommend `/tld-partial-auto` in the stop block.
+   - **If it is NOT a migration ticket** (a genuine human walkthrough) → STOP. Recommend `/tld-run-test` in the stop block: it walks the manual checks.
 - **No-tests re-check (label-gated).** Parallel to the migration re-check: if the active ticket's labels include `no-tests` or `build-only`, classify it onto the **no-tests path** — step 2 (`/tld-write-tests`) is skipped entirely (announce the skip; proceed from step 1 directly to step 3), and step 5 verifies as a REGRESSION gate instead of a spec check (see §5). If the ticket ALSO classifies as a migration ticket under the re-check above, the **migration classification wins** and the migration path applies instead. Tickets without either label are untouched by this path and behave exactly as today. Remember this classification — steps 3, 5, and 6 below check for it.
 - **Claim the ticket (required for the chain to hold).** `/tld-setup` marks the ticket **In Progress** but does **not** assign it, and every later phase resolves "the current ticket" as *In Progress **and assigned to me***. So the moment `/tld-setup` has identified the active ticket, **assign it to the current user** if it is not already — on Linear via `save_issue` (assignee = me), on Jira via `editJiraIssue` with `assignee: {"id": "<accountId>"}`, the current `accountId` from `atlassianUserInfo`. Skip this only if the ticket is already assigned to the current user. If it is already assigned to **someone else**, STOP — the ticket is claimed by another person (docs/JIRA.md § Concurrency); full-auto must not steal it. If the claim is not made, the next phase resolves **zero** In-Progress-assigned-to-me tickets and stops with "No In-Progress ticket found," breaking the chain mid-run.
 - Ignore `/tld-setup`'s recommended-next-step options — full-auto's sequence is fixed. Proceed to step 2 (or directly to step 3 on the no-tests path).
@@ -278,8 +278,8 @@ When a stop condition fires, output the stop block and end the turn:
 - **Never run destructive database commands** (resets, drops, re-seeds). Nothing in this flow needs them.
 - **Never touch production credentials or hosts.** The §0.2 check enforces local-only; treat any ambiguity as a stop.
 - **Never run `/tld-gate`, never start the next ticket.** One ticket per run; the landing and milestone boundaries always return to the user.
-- **Side quests are intentionally off on full-auto.** Every sub-skill presents a `/tld-side-quest` option at its "What's next?" gate; rule 2 pre-approves the *go-forward* option, so the side-quest option is always treated as not-chosen. Out-of-scope work is handled by the stop table instead (build-time scope creep → #8; migrations/seed/schema/auth not in the ticket → #12), at which point the user can run `/tld-side-quest` manually.
-- **If the run is interrupted** (you stop it, send a new message mid-phase, or `/clear` the conversation): nothing is committed or reverted mid-flow, so the ticket stays In Progress and any uncommitted work stays in the worktree exactly as the last phase left it. To pick back up, run `/tld-save-point` — it re-reads the campaign, finds your In-Progress ticket, inspects git, and tells you which single phase to resume from. Do NOT just re-run `/tld-full-auto` to resume: with no ticket-ID argument it discovers the NEXT Todo ticket, and even with the same ID it would re-run `/tld-write-tests` and `/tld-build` over a half-finished worktree.
+- **A sub-skill's detours are never taken.** A "What's next?" gate may offer `/tld-ticket` or `/tld-skip`; rule 2 pre-approves the *go-forward* option only. Out-of-scope work is handled by the stop table instead (build-time scope creep → #8; migrations/seed/schema/auth not in the ticket → #12).
+- **If the run is interrupted** (you stop it, send a new message mid-phase, or `/clear` the conversation): nothing is committed or reverted mid-flow, so the ticket stays In Progress and any uncommitted work stays in the worktree exactly as the last phase left it. To pick back up, look at the ticket's uncommitted files (`git status`) and run the one phase that comes next: no files yet → `/tld-write-tests` (`/tld-build` for a `no-tests` ticket); tests only → `/tld-build`; tests and implementation → `/tld-audit`, then `/tld-run-test`. Do NOT just re-run `/tld-full-auto` to resume: with no ticket-ID argument it discovers the NEXT Todo ticket, and even with the same ID it would re-run `/tld-write-tests` and `/tld-build` over a half-finished worktree.
 - **On any stop: leave everything as-is.** Uncommitted work stays in the worktree for the user to inspect.
 
 ### Numbered shortcut recognition
@@ -303,9 +303,6 @@ After the §6 report, present:
 > **3.** Describe what your manual check caught — I'll help fix it
 >    Best for: the manual QA surfaced a real issue before anything landed
 
-> **4.** /tld-dashboard — review milestone progress first
->    Best for: want a bird's-eye view before landing
-
-Type **1**, **2**, **3**, or **4** to proceed.
+Type **1**, **2**, or **3** to proceed.
 
 **HARD STOP: After outputting the above, you are DONE. Do NOT commit, push, open a PR, mark the ticket Done, or invoke any other skill. Wait for the user to do their manual check and pick an option.**

@@ -24,7 +24,6 @@ The skill has six modes. `start` sets the hub up and runs the first tick. `tick`
 - "tld-hub", "run the hub", "hub the lanes", "watch the lanes", "babysit the lanes overnight"
 - The user has two or more lane sessions running goals (usually from `/tld-goal-handoff`) or briefs, and wants them landed and kept busy
 - `/tld-hub tick` is what the hub runs when the watcher wakes it; typed by the user, it is a full pass
-- `/tld-lane-watch tick`, fired by a loop from before this skill existed, lands here too
 
 ## Skill vs goal
 
@@ -61,8 +60,6 @@ Never fill a blank from memory or from another repo's file.
 | `queue.md` | The PR queue: one row per lane PR or held commit, in landing order, with its state |
 | `ready.md` | Decision-free backlog, grouped per lane, for `refill` |
 | `scan.py` | The transcript reader below |
-
-A tick that finds no `tld-hub/` folder but finds `<scratchpad>/lane-watch/state.json` (a loop started by the old `/tld-lane-watch`) adopts that state: it copies the lane map, sizes and asks log into `tld-hub/` and carries on.
 
 ## Process
 
@@ -176,7 +173,7 @@ A tick is short by default and full only when it has to be:
 | Full | `start`, BACKUP, or the user typed `/tld-hub tick` or asked for the state | Every lane, all ten checks |
 
 1. Load the config and `state.json`. With no `watch.json` in the state folder (a hub that started before the watcher), write it now from the lane map, and make this tick a full one. Then run the watcher with `--once` and add its lines to the ones that woke the hub. With no change in either, on a short tick, skip to step 5 and post nothing but one line.
-2. Run `CronList`. A `/tld-hub tick` or `/tld-lane-watch tick` heartbeat is from before the watcher: delete it (CronDelete). The hub never schedules a repeating tick.
+2. Run `CronList`. A `/tld-hub tick` heartbeat is from before the watcher: delete it (CronDelete). The hub never schedules a repeating tick.
 3. On a full tick, refresh `list_sessions`: a new session matching the prefix joins the map (by full id), and new side sessions join their lane's tree. Then, for each lane this tick reads, run `scan.py <transcript> <offset> <pattern>`.
 4. Run the checks the changes name (all ten on a full tick), then route.
 5. Write the tick to `notes.md` and the new sizes to `sizes.txt`. Bring `watch.json` up to date: lanes added or archived, and `waiting` on each lane. Run `--once` a last time and handle anything it prints, then start the watcher when it says `not running` (it exited to wake the hub), and keep its task id in `state.json`. After `close`, start none.

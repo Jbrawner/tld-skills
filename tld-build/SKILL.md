@@ -34,7 +34,7 @@ This skill's ticket and milestone operations are written using neutral adapter n
 
 ### 1a. Resolve current ticket
 
-**Case A0 — same-session setup context (check this first):** if THIS session already ran a formal `/tld-setup` whose output carries the active ticket (ID, AC, Files to Create/Modify) and nothing since indicates the ticket changed — no `/tld-next`, `/tld-skip`, or `/tld-cancel` has run, and the user has not said otherwise — use that in-conversation context as the current ticket and skip the tracker query below. A session without that context falls through to the cases below unchanged.
+**Case A0 — same-session setup context (check this first):** if THIS session already ran a formal `/tld-setup` whose output carries the active ticket (ID, AC, Files to Create/Modify) and nothing since indicates the ticket changed — `/tld-skip` has not run, no other ticket was set up or landed since, and the user has not said otherwise — use that in-conversation context as the current ticket and skip the tracker query below. A session without that context falls through to the cases below unchanged.
 
 Resolve "me" via the tracker's current-user call, then query the configured project for issues that are In Progress AND assigned to me (see docs/JIRA.md for Jira, docs/ADAPTERS.md for Linear).
 
@@ -134,7 +134,7 @@ For different ticket types:
 
 Run the resolved test command from step 1b. The goal is ALL GREEN — every test that was failing should now pass.
 
-**If some tests fail:** Read the failure output carefully. Fix the implementation (not the tests). Run again. **Hard cap: 3 attempts.** Track which attempt you are on (1, 2, 3) so you have a clear stop condition. Do not retry a fourth time — getting stuck after 3 attempts means the failure is not a small implementation gap, and the right next move is `/tld-align`, a manual fix, or stepping aside via `/tld-side-quest`.
+**If some tests fail:** Read the failure output carefully. Fix the implementation (not the tests). Run again. **Hard cap: 3 attempts.** Track which attempt you are on (1, 2, 3) so you have a clear stop condition. Do not retry a fourth time — getting stuck after 3 attempts means the failure is not a small implementation gap, and the right next move is `/tld-align`, a manual fix, or putting the ticket back with `/tld-skip`.
 
 **If tests still fail after the 3rd attempt, STOP.** Do NOT silently keep iterating. Do NOT proceed to commit. Report the failures inline, then present:
 
@@ -148,7 +148,7 @@ Run the resolved test command from step 1b. The goal is ALL GREEN — every test
 > **2.** Fix manually, then run /tld-run-test again
 >    Best for: complex failures you want to debug yourself
 
-> **3.** /tld-side-quest — bail to something else and come back
+> **3.** /tld-skip — put the ticket back and work on something else
 >    Best for: need a break or a detour to understand the issue
 
 Type **1**, **2**, or **3** to proceed.
@@ -198,8 +198,8 @@ Render whichever variant matches:
 > **2.** /tld-audit — security and architecture review first (Recommended)
 >    Best for: new endpoints, tables, auth changes, or data handling
 
-> **3.** /tld-side-quest — quick fix first
->    Best for: noticed an adjacent issue to handle
+> **3.** /tld-ticket — file something you noticed first
+>    Best for: an adjacent issue that is not this ticket's work
 
 Type **1**, **2**, or **3** to proceed.
 
@@ -215,8 +215,8 @@ Type **1**, **2**, or **3** to proceed.
 > **2.** /tld-audit — security and architecture review first
 >    Best for: new endpoints, tables, auth changes, or data handling
 
-> **3.** /tld-side-quest — quick fix first
->    Best for: noticed an adjacent issue to handle
+> **3.** /tld-ticket — file something you noticed first
+>    Best for: an adjacent issue that is not this ticket's work
 
 Type **1**, **2**, or **3** to proceed.
 

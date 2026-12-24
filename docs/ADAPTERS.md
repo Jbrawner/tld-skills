@@ -23,7 +23,7 @@ Two cross-cutting edge cases apply to several functions and are documented at th
 
 Returns all milestones for a project, sorted by sequence order ascending.
 
-**Used by:** `/tld-setup` (Mode B discovery), `/tld-dashboard`, `/tld-gate`, `/tld-next`
+**Used by:** `/tld-setup` (Mode B discovery), `/tld-gate`
 
 #### Parameters the skills pass
 
@@ -47,7 +47,7 @@ Returns all milestones for a project, sorted by sequence order ascending.
 
 Returns one milestone's full record, including its description.
 
-**Used by:** `/tld-setup`, `/tld-partial-auto`, `/tld-dashboard`, `/tld-next`, `/tld-gate`, `/tld-skip`, `/milestone-sync`
+**Used by:** `/tld-setup`, `/tld-commit`, `/tld-pr`, `/tld-run-test`, `/tld-gate`, `/tld-skip`
 
 #### Parameters the skills pass
 
@@ -69,7 +69,7 @@ Returns one milestone's full record, including its description.
 
 Creates or updates a milestone. If `id` is provided, updates the existing one; otherwise creates a new one.
 
-**Used by:** `/milestone-create`, `/milestone-sync`, `/campaign-plan`
+**Used by:** no skill today. Milestones and their `## Order` sections are written by hand in the tracker.
 
 #### Parameters the skills pass
 
@@ -95,7 +95,7 @@ Creates or updates a milestone. If `id` is provided, updates the existing one; o
 
 Returns a batch of issues matching a filter. Used to look up statuses for multiple tickets without N separate `get_issue` calls.
 
-**Used by:** `/tld-setup` (Mode B status batch), `/tld-dashboard`, `/tld-partial-auto`, `/tld-next`
+**Used by:** `/tld-setup` (Mode B status batch), and the "current ticket" resolution in every action skill
 
 #### Parameters the skills pass
 
@@ -123,7 +123,7 @@ Returns a batch of issues matching a filter. Used to look up statuses for multip
 
 Returns one issue's full record. The primary call for loading a ticket before implementation.
 
-**Used by:** `/tld-setup`, `/tld-partial-auto`, `/tld-build`, `/tld-run-test`, `/tld-next`, `/tld-commit`, `/tld-save-point`, `/tld-skip`, and any skill that reads ticket detail
+**Used by:** `/tld-setup`, `/tld-build`, `/tld-run-test`, `/tld-commit`, `/tld-pr`, `/tld-skip`, and any skill that reads ticket detail
 
 #### Parameters the skills pass
 
@@ -157,7 +157,7 @@ Returns one issue's full record. The primary call for loading a ticket before im
 
 Creates a new issue or updates an existing one.
 
-**Used by:** `/tld-setup` (mark In Progress), `/tld-partial-auto` (pre-merge status), `/tld-next` (pre-merge status), `/tld-commit` (pre-merge status), `/tld-pr` (pre-merge status), `/tld-side-quest` (pre-merge status), `/tld-gate` (Done, after confirming a merge), `/tld-autoland` (Done, after confirming its own merge), `/tld-skip` (revert to Todo/Skipped), `/milestone-create` (create tickets)
+**Used by:** `/tld-setup` (mark In Progress), `/tld-commit`, `/tld-run-test`, `/tld-pr` and `/npc-partial` (pre-merge status), `/tld-gate` and `/tld-hub` (Done, after confirming a merge), `/tld-skip` (revert to Todo/Skipped), `/tld-ticket` and `/tld-audit` (create tickets)
 
 #### Parameters for creating a ticket
 
@@ -216,7 +216,7 @@ On Linear this is the viewer/`me` lookup; on Jira it is `myself`. See [JIRA.md](
 
 Returns all workspace-level labels (not filtered by team).
 
-**Used by:** `/campaign-init` (bootstrap check), `/campaign-test` (label audit)
+**Used by:** `/campaign-init` (bootstrap check)
 
 #### Parameters the skills pass
 
@@ -230,7 +230,7 @@ Returns all workspace-level labels (not filtered by team).
 |-------|------|-------|
 | `name` | string | Case-sensitive label name, e.g. `"model:sonnet"` |
 
-The skills check for exact name matches against the nine required TLD labels (`model:sonnet`, `model:opus`, `model:haiku`, `effort:low`, `effort:medium`, `effort:high`, `side-quest`, `no-tests`, `auto-land`).
+The skills check for exact name matches against the seven required TLD labels (`model:sonnet`, `model:opus`, `model:haiku`, `effort:low`, `effort:medium`, `effort:high`, `no-tests`).
 
 ---
 
@@ -238,7 +238,7 @@ The skills check for exact name matches against the nine required TLD labels (`m
 
 Creates a workspace-level label.
 
-**Used by:** `/campaign-init` (step 6 bootstrap), `/campaign-test` (step 6b gated write)
+**Used by:** `/campaign-init` (step 6 bootstrap)
 
 #### Parameters the skills pass
 
@@ -278,47 +278,6 @@ Returns the available workflow states for a team.
 `/tld-skip` looks for a state whose `type` is `"unstarted"` or `"backlog"` AND whose `name` (case-insensitive) is `"Skipped"`. If found, it uses that state; otherwise it falls back to `"Todo"`. A minimal adapter can return a single `{ name: "Todo", type: "unstarted" }` entry and the fallback will always apply.
 
 This function is also how the **pre-merge status** is resolved: a state whose `type` is `"started"` and whose `name` matches the pre-merge name list in [DONE_MEANS_MERGED.md](DONE_MEANS_MERGED.md) § The pre-merge status. A `"completed"`-type state never qualifies, whatever it is called. An adapter that returns only `{ name: "Todo", type: "unstarted" }` yields no pre-merge status, and the skills then leave finished tickets In Progress rather than inventing one.
-
----
-
-### `list_teams`
-
-Returns all teams in the workspace. Used as a reachability probe and to verify that the configured team exists.
-
-**Used by:** `/campaign-test`
-
-#### Parameters the skills pass
-
-| Field | Type | Notes |
-|-------|------|-------|
-| (none) | — | No filter |
-
-#### Response fields the skills read
-
-| Field | Type | Notes |
-|-------|------|-------|
-| `name` | string | Team display name — checked against the `Team` field in `.tld/campaign.md` |
-| `key` | string \| omitted | Ticket prefix if the tracker exposes it (e.g. `"2ND"`). If absent, `/campaign-test` skips the prefix-match check rather than failing. |
-
-**Reachability probe:** `/campaign-test` calls `list_teams` first with a retry on failure. If both attempts fail, the skill aborts all remaining Linear checks. Your adapter should fail fast with a clear error message on auth or network failure so the user gets a useful diagnostic.
-
----
-
-### `get_project`
-
-Returns a project by name. Used only to verify that the configured project exists.
-
-**Used by:** `/campaign-test`
-
-#### Parameters the skills pass
-
-| Field | Type | Notes |
-|-------|------|-------|
-| `project` | string | Project name from `.tld/campaign.md` |
-
-#### Response fields the skills read
-
-None — the skills check for the presence or absence of a result, not any specific field. Return any non-null object on success; return null or throw on "not found."
 
 ---
 

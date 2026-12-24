@@ -1,6 +1,6 @@
 # Adventure Skills
 
-A set of Claude Code skills for **Test-Led Development (TLD)**. Drives a project through small Jira tickets one at a time, with hard stops between phases, drift detection against the ticket spec, side quests in isolated git worktrees, and milestone-boundary gate checks.
+A set of Claude Code skills for **Test-Led Development (TLD)**. Drives a project through small Jira tickets one at a time, with hard stops between phases, drift detection against the ticket spec, and milestone-boundary gate checks.
 
 ---
 
@@ -9,8 +9,6 @@ A set of Claude Code skills for **Test-Led Development (TLD)**. Drives a project
 **Test-led, not test-driven.** In TDD, tests are a discipline you follow while writing code. Here, tests *are the specification*. If you can't write a test for an acceptance criterion, the criterion is underspecified — fix the ticket, not the code. The implementation is whatever minimum amount of code makes the tests pass.
 
 **Hard stops between phases.** Each ticket runs the same sequence: **red → review → green → verify → commit**. Every transition is a mandatory stop. After failing tests are written, the framework pauses for you to review the spec before any implementation is written. After verification passes, it pauses again for manual QA approval before committing. Silence is not approval; only an explicit approval keyword advances the flow. This is the central guardrail — it stops the agent from racing ahead and shipping work you haven't actually inspected.
-
-**Side quests in isolated worktrees.** When you notice a small unrelated fix mid-ticket, `/tld-side-quest` spins up a separate git worktree, handles the fix there, and returns you to the original ticket without polluting the main context or leaking unrelated changes into the active commit.
 
 **Drift detection.** Before committing, the framework re-reads the ticket's acceptance criteria and checks the actual diff against them. If the implementation has drifted from the spec — extra files, missing AC items, scope creep — the gate flags it and asks before proceeding.
 
@@ -26,12 +24,12 @@ The framework ships with three routes. Same ticket model, same hard stops, same 
 
 | | **TLD (core)** | **TLD no-tests path** | **NPC ("no preview check")** |
 |---|---|---|---|
-| **Pipeline** | red → review → green → verify → commit | green → verify (regression only) → commit | build → (optional QA pause) → commit |
+| **Pipeline** | red → review → green → verify → commit | green → verify (regression only) → commit | build → you review the diff → commit |
 | **Tests** | mandatory; tests ARE the spec | no new tests; the existing suite must stay green | none — explicitly skipped |
 | **Drift check** | yes — diff vs ticket AC | file scope only; missing new tests is not drift | none |
 | **Best for** | features, bug fixes, anything that touches behavior | bugs with no harness, config tweaks, skill and doc edits in a repo that still has a suite | content edits, doc updates, copy changes, README tweaks |
 | **Trigger condition** | `Test Commands.Backend ≠ skip` AND ticket scope touches code | the ticket carries the `no-tests` (or `build-only`) label | `Test Commands.Backend = skip` AND scope is content/docs only |
-| **Skills** | `/tld-write-tests`, `/tld-build`, `/tld-run-test`, `/tld-partial-auto`, `/tld-align` | `/tld-full-auto` (label-gated), `/tld-build` | `/npc-partial`, `/npc-full` |
+| **Skills** | `/tld-write-tests`, `/tld-build`, `/tld-run-test`, `/tld-align` | `/tld-full-auto` (label-gated), `/tld-build` | `/npc-partial` |
 
 **TLD is the core.** Hard stops, drift detection, and tests-as-spec are the central guardrails — use TLD for any change with functional impact.
 
@@ -48,20 +46,12 @@ The three routes above decide how a ticket gets *verified*. A separate axis deci
 | Landing mode | Stops at | Skills |
 |---|---|---|
 | **You land it** (default) | A verified, uncommitted checkpoint, then an open PR. Merging is yours. | `/tld-full-auto` → `/tld-commit` or `/tld-pr` |
-| **Autoland** (opt-in per ticket) | Merged into the default branch. No stops at all. | `/tld-autoland` |
+| **A goal lands it** | Each Story's PR, squash-merged on green CI. The goal text carries your authorization. | `/tld-goal-handoff` |
+| **A hub lands it** | Each lane's PR, merged on green CI once you have said the merge words. | `/tld-hub` |
 
-**A Story lands as one PR, whatever lane builds it.** Its tickets are built one at a time and committed onto one branch (`/tld-commit` per ticket), and one PR opens after the last: `/tld-pr` at the Story's end, or the Story mark of a goal composed by `/tld-goal-handoff`. Only a standalone ticket, a Bug or Task with no parent Story, gets a PR of its own. `/tld-pr` refuses mid-Story, and `/tld-autoland` refuses a Story's tickets.
+**A Story lands as one PR, whatever lane builds it.** Its tickets are built one at a time and committed onto one branch (`/tld-commit` per ticket), and one PR opens after the last: `/tld-pr` at the Story's end, or the Story mark of a goal composed by `/tld-goal-handoff`. Only a standalone ticket, a Bug or Task with no parent Story, gets a PR of its own. `/tld-pr` refuses mid-Story.
 
-**Every skill in this framework stops before merge except two.** `/tld-hub` merges a lane's PR on green, only with the user's merge words on record and only after checking every ticket in it went through `/tld-full-auto`. `/tld-autoland` exists for the category of work where a review gate costs more than it protects: small, obvious bug fixes you'd approve without reading. It runs the same `/tld-full-auto` pipeline, then commits, pushes, opens a PR, waits for CI, and squash-merges — one branch and one PR per standalone ticket, so a batch can be handed over in a single command and one bad fix never blocks the rest.
-
-It is gated hard on the way in, because the merge gate is gone:
-
-- The ticket must carry the **`auto-land`** label. There is no override flag and no approval keyword that admits an unlabeled ticket — you opt each one in when you file it.
-- Migrations, schema, auth, RLS, secrets, seed data, billing, and CI/branch-protection config are **refused outright**, label or not — screened once on the ticket text and again on the real diff, because a one-line ticket can still produce a migration.
-- Nothing merges on a red check, an unfinished check, a conflict, or any state it cannot positively confirm. Unknown is treated exactly like failed.
-- A ticket that fails anywhere is **parked, not dropped**: the work is committed and pushed to its own branch, the reason lands on the ticket, and the run continues to the next one.
-
-If you would want to look at the diff before it hits your default branch, that ticket is not an autoland ticket. Use `/tld-full-auto` and `/tld-pr`.
+**Every skill in this framework stops before merge except `/tld-hub`.** It merges a lane's PR on green, only with the user's merge words on record and only after checking every ticket in it went through `/tld-full-auto`. A goal composed by `/tld-goal-handoff` merges its own Stories the same way, on the authorization written in its text. Neither merges on a red check, an unfinished check, a conflict, or any state it cannot positively confirm. Unknown is treated exactly like failed.
 
 ### Pictures for visible changes
 
@@ -90,11 +80,10 @@ ln -s ~/code/tld-skills ~/.claude/skills
 ```
 
 Restart Claude Code. Commands appear without a namespace prefix:
-- TLD: `/tld-help`, `/tld-setup`, `/tld-build`, …
-- Campaign: `/campaign-init`, `/campaign-show`, …
-- Milestone: `/milestone-create`, `/milestone-sync`, …
+- TLD: `/tld-setup`, `/tld-full-auto`, `/tld-commit`, …
+- Campaign: `/campaign-init`, `/campaign-edit`, …
 
-Run `/tld-help` to confirm.
+Type `/tld-` to confirm they appear.
 
 **Pros:** works immediately, easy to update with `git pull`, easy to read or hack on the skill source files.
 **Cons:** no namespace prefix — if another skill on your machine happens to share a name (`setup`, `build`, etc.), the names collide. Updates are manual.
@@ -109,9 +98,8 @@ In Claude Code, run:
 ```
 
 Every command is namespaced under `/tld:`:
-- TLD: `/tld:help`, `/tld:setup`, `/tld:build`, …
-- Campaign: `/tld:campaign-init`, `/tld:campaign-show`, …
-- Milestone: `/tld:milestone-create`, `/tld:milestone-sync`, …
+- TLD: `/tld:setup`, `/tld:full-auto`, `/tld:commit`, …
+- Campaign: `/tld:campaign-init`, `/tld:campaign-edit`, …
 
 The marketplace at [Jbrawner/claude-skills](https://github.com/Jbrawner/claude-skills) auto-tracks each release of this repo, so `/plugin update tld@claude-skills` pulls the latest version when one ships.
 
@@ -126,7 +114,6 @@ The Getting Started section uses Option A's command form. If you installed via O
 |---|---|
 | `/tld-x` | `/tld:x` |
 | `/campaign-x` | `/tld:campaign-x` |
-| `/milestone-x` | `/tld:milestone-x` |
 | `/npc-x` | `/tld:npc-x` |
 
 If the slash commands don't appear after restart, check that `~/.claude/skills` resolves to the cloned directory (Option A) and that each skill subdirectory contains a `SKILL.md` file at its root, or that the plugin is enabled in Claude Code's `/plugin` view (Option B).
@@ -137,7 +124,7 @@ If the slash commands don't appear after restart, check that `~/.claude/skills` 
 
 Each repo gets its own per-repo campaign config. Once the campaign is in place, every TLD command reads it for the project pointer, test commands, stack paths, and commit format. There is no global "active project" — one campaign per repo.
 
-The flow has four steps:
+The flow has three steps:
 
 ### 1. Scaffold the campaign
 
@@ -145,41 +132,25 @@ The flow has four steps:
 /campaign-init
 ```
 
-Creates `.tld/campaign.md` at the repo root with the four required sections (Project, Test Commands, Stack, Commit format) and bootstraps the nine required workspace labels (`effort:low`, `effort:medium`, `effort:high`, `model:opus`, `model:sonnet`, `model:haiku`, `side-quest`, `no-tests`, `auto-land`). It will ask you which team and project to point at, what command runs your tests, and where your stack lives.
+Creates `.tld/campaign.md` at the repo root with the four required sections (Project, Test Commands, Stack, Commit format) and bootstraps the seven required workspace labels (`effort:low`, `effort:medium`, `effort:high`, `model:opus`, `model:sonnet`, `model:haiku`, `no-tests`). It will ask you which team and project to point at, what command runs your tests, and where your stack lives.
 
-### 2. Verify tracker connectivity
+### 2. Create the milestone and its tickets
 
-```
-/campaign-test
-```
-
-Pre-flight check. Verifies the campaign file is well-formed, that the team and project actually exist, that your ticket prefix matches, and that all nine required labels are present. Read-mostly; the only write path is creating any missing labels, and only after you say yes.
-
-### 3. Create or sync milestone structure
-
-If your tracker project is empty:
+Create the milestone in the tracker: on Jira a **Story**, on Linear a milestone. Then write its tickets:
 
 ```
-/campaign-plan
+/tld-ticket
 ```
 
-Walks scope → milestones → tickets and creates everything in the tracker. On Jira that is a milestone **Story** with its tickets as child **Sub-tasks**, ordered by Jira's native rank. On Linear it also writes the `## Order` section on each milestone description that the TLD skills read to know which ticket is next.
+On Jira each ticket becomes a child **Sub-task** of the Story, ordered by Jira's native rank. On Linear, also list the tickets in the milestone description's `## Order` section, one numbered line per ticket: that is what the TLD skills read to know which ticket is next.
 
-If you already have milestones and tickets on Linear but the milestones are missing `## Order` sections (this step is Linear-only — Jira has no Order text):
-
-```
-/milestone-sync
-```
-
-Authors `## Order` sections on existing milestones using their existing ticket lists. Idempotent — re-running skips milestones that already have a valid Order section.
-
-### 4. Pick up the first ticket
+### 3. Pick up the first ticket
 
 ```
 /tld-setup
 ```
 
-Walks the project's milestones in `sortOrder`, finds the first ticket that is not work-complete (not Done, not Canceled, and not in the project's pre-merge status), marks it In Progress, loads its full description and acceptance criteria, and tells you what to run next. From here you're in the standard ticket loop: `/tld-write-tests` → `/tld-build` → `/tld-run-test` → `/tld-next`. Every transition is a hard stop you have to approve.
+Walks the project's milestones in `sortOrder`, finds the first ticket that is not work-complete (not Done, not Canceled, and not in the project's pre-merge status), marks it In Progress, loads its full description and acceptance criteria, and tells you what to run next. From here you're in the standard ticket loop: `/tld-write-tests` → `/tld-build` → `/tld-run-test`. Every transition is a hard stop you have to approve. `/tld-full-auto` runs the same loop hands off and stops at the verified checkpoint before the commit.
 
 ### Worked example: `.tld/campaign.md`
 
@@ -216,7 +187,7 @@ That is the whole schema. If a skill ever appears to need a value not in one of 
 
 ### Worked example: Linear milestone `## Order` section
 
-Planning skills write `## Order` in plain numbered form:
+Write `## Order` in plain numbered form:
 
 ```markdown
 ## Order
@@ -247,7 +218,7 @@ A few hard assumptions are baked in. Plan around them.
 | **Issue tracker** | Jira or Linear | Jira (Cloud, via the Atlassian MCP connector) is the default; Linear is also wired end to end. `/campaign-init` accepts GitHub Issues / Other in the schema, but downstream TLD skills will fail on those until per-tracker adapters land. |
 | **Test runner** | Vitest or Jest | The verify phase parses output that looks like Vitest/Jest. Mocha / AVA / `node:test` may technically work; pytest / RSpec / `go test` / `cargo test` are untried. |
 | **Local database** | Supabase local; `Stack.Database` names its address, or several when a project runs more than one stack | `/tld-gate` and `/tld-audit`'s RLS checks target `127.0.0.1:54321`. The local-DB safety check resolves the stack the commands will reach (the lane prefix in the test commands, else the env files, never opening one that is a link) and refuses any database `Stack.Database` does not name. Other Postgres setups will fail or produce misleading output. `/rls-audit` is the exception: it resolves the port from the repo's Supabase config or `DATABASE_URL`, works against any Postgres, and refuses any host that is not loopback. |
-| **Linear MCP surface** (Linear only) | `save_milestone` does not expose `sortOrder` | Newly-created milestones land at the bottom of the list. Reorder by hand in the Linear UI after `/campaign-plan` or `/milestone-create`. One-time fix per reorder. |
+| **Linear MCP surface** (Linear only) | `save_milestone` does not expose `sortOrder` | Newly-created milestones land at the bottom of the list. Reorder by hand in the Linear UI after creating one. One-time fix per reorder. |
 | **Python** | 3.11 or newer, on `PATH` as `python3` | Only `/docs-drift-audit` needs it. Its engine reads the per-repo baseline with `tomllib`, which entered the standard library in 3.11; nothing else is imported from outside the standard library, so there is no install step. Every other skill is unaffected. |
 | **Node** | 18 or newer, on `PATH` as `node` | `/test-audit` and `/quality-sweep` ship an engine as a single `.mjs` file each. Both import only `node:fs` and `node:path`, so there is no install step and no dependency to keep current. Every other skill is unaffected. |
 | **Release QA contract** | `docs/release-qa/README.md`, `docs/release-qa/FLOW_MATRIX.md` and `docs/release-qa/runs/TEMPLATE.md` in the repo | Only `/release-qa` needs them. They are the whole product-specific half of the walk: the README holds the project config (every key required, plus the optional `Seed` key naming the data a walk prepares before its first sign-in, and an optional `## Servers` table, one row per server the walk can run on: its URL, its automated walk command, how the AI walk reaches it, its build proof, `every row` or `smoke` rows, its render command, run-record name and walk mark, and optionally the checks that have to pass on it before the next tag (`Before the first tag`, which the skill asks about by name) and the console noise it excuses; without the table the walk runs on local only), the matrix holds the flows (a `(smoke)` flow name puts a row on the smoke path), the template holds the run-record shape. Without all three the skill stops and names the missing file rather than inventing a walk. Every other skill is unaffected. |
@@ -264,7 +235,7 @@ For the full list, see [LIMITATIONS.md](LIMITATIONS.md). For the issue tracker a
 |---|---|
 | [LIMITATIONS.md](LIMITATIONS.md) | Known constraints — Jira/Linear only, Vitest/Jest assumed, Supabase local DB assumed |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Test-led philosophy, hard-stop rules, the no-drift rule, and the full Campaign File + Milestone contract (campaign schema, milestone description schema, the `## Order` parser algorithm, and the writer/reader matrix) |
-| [STANDARDS.md](STANDARDS.md) | Canonical text of the 15 reusable shared blocks (6 shared + 9 paste-blocks) that appear verbatim across multiple skills (the source of truth for `scripts/verify-block-alignment.py`) |
+| [STANDARDS.md](STANDARDS.md) | Canonical text of the 12 reusable shared blocks (6 shared + 6 paste-blocks) that appear verbatim across multiple skills (the source of truth for `scripts/verify-block-alignment.py`) |
 | [CHANGELOG.md](CHANGELOG.md) | Release history — what's added, changed, and removed |
 | [RELEASING.md](RELEASING.md) | How to cut a new release — the 4-step procedure, what the workflow automates, recovery if it fails, and PAT rotation |
 | [docs/ADAPTERS.md](docs/ADAPTERS.md) | Issue tracker adapter interface — every MCP call the TLD skills make, parameters and response fields, and edge cases (auto-linking, rate limits) for future Jira / GitHub Issues adapter authors |

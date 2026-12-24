@@ -69,9 +69,9 @@ Use AskUserQuestion: "Which category do you want to edit?" with these options:
 - **Test Commands** — Backend, Frontend, Landing, Full
 - **Stack** — Backend directory, Frontend directory, Landing directory, Database, Changelog path, Reset command (optional, v0.3)
 - **Commit format** — Pattern, Co-author
-- **Pipelines / Allowed statuses (v0.2)** — the optional v0.2 sections; add, replace, or remove a whole section (see step 4b)
+- **Allowed statuses** — the optional section; add, replace, or remove it whole (see step 4b)
 
-If the user picks the v0.2 category, go to **step 4b** instead of steps 4–6.
+If the user picks Allowed statuses, go to **step 4b** instead of steps 4–6.
 
 ### 4. Pick a field within the category
 
@@ -87,7 +87,7 @@ For the **Issue tracker** field, present the same enum `/campaign-init` uses, in
 
 If the user picks anything other than `Jira` or `Linear`, print this advisory verbatim and then use AskUserQuestion to confirm before writing:
 
-> **Heads up:** Only Jira (docs/JIRA.md) and Linear (docs/ADAPTERS.md) are wired end to end. Other trackers (GitHub Issues, anything else) are accepted in the schema but **unimplemented** — the TLD pipeline resolves tracker calls for those two only, and anything else will need adapter work (manual ticket-status flips, manual `## Order` updates, hand-rolled label workflow, etc.). It's still worth the try if you're already invested in another tracker — most of the framework's value (hard-stop discipline, drift checks, side-quest isolation, the campaign file itself) works regardless of where tickets live. See LIMITATIONS.md and docs/ADAPTERS.md for the full surface a future adapter would need to cover.
+> **Heads up:** Only Jira (docs/JIRA.md) and Linear (docs/ADAPTERS.md) are wired end to end. Other trackers (GitHub Issues, anything else) are accepted in the schema but **unimplemented** — the TLD pipeline resolves tracker calls for those two only, and anything else will need adapter work (manual ticket-status flips, manual `## Order` updates, hand-rolled label workflow, etc.). It's still worth the try if you're already invested in another tracker — most of the framework's value (hard-stop discipline, drift checks, the campaign file itself) works regardless of where tickets live. See LIMITATIONS.md and docs/ADAPTERS.md for the full surface a future adapter would need to cover.
 
 Do not block the edit. If the user confirms, proceed to step 6. If they decline, abort the edit and return to step 3 so they can pick a different field (or stop).
 
@@ -100,30 +100,28 @@ For every other field, present an open-ended AskUserQuestion. Show the current v
 - **Commit pattern:** must be non-empty. Reject and re-ask if empty.
 - All other fields: accept any value including empty (which becomes the new blank value, written as `- Field: ` with nothing after the colon).
 
-### 4b. Add / replace / remove a v0.2 section
+### 4b. Add / replace / remove the Allowed statuses section
 
-Only reached when the user picked the v0.2 category in step 3. These are whole-section operations, not
-field edits. Canonical shapes: docs/CAMPAIGN_SCHEMA.md.
+Only reached when the user picked Allowed statuses in step 3. This is a whole-section operation, not a
+field edit. Canonical shape: docs/CAMPAIGN_SCHEMA.md.
 
-1. Ask which section: **`## Pipelines`** or **`## Allowed statuses`**.
-2. Ask the operation: **Add** (section absent), **Replace** (section present), or **Remove**.
-3. Collect and validate:
-   - **Pipelines** — collect the full fenced ```` ```yaml ```` block. Reject if it has no yaml fence.
-   - **Allowed statuses** — collect the list. Reject if empty. Default suggestion: `In Progress`, `In PR`, `In Release`, `Done`.
+1. Ask the operation: **Add** (section absent), **Replace** (section present), or **Remove**.
+2. Collect and validate:
+   - **Add / Replace** — collect the list. Reject if empty. Default suggestion: `In Progress`, `In PR`, `In Release`, `Done`.
    - **Remove** — no value to collect; the section is deleted on write.
-4. Proceed to step 7 to write, preserving every other section byte-for-byte.
+3. Proceed to step 7 to write, preserving every other section byte-for-byte.
 
-The only legal section headings are the six in the v0.2 schema. Do not create any heading outside that set.
+The only legal section headings are the five in the schema. Do not create any heading outside that set.
 
 ### 7. Write the updated file back
 
-Rewrite `{cwd}/.tld/campaign.md` preserving **every section currently present** — the four required sections plus any optional v0.2 sections (`## Pipelines`, `## Allowed statuses`) — and every field byte-for-byte, except the one line (or, for step 4b, the one whole section) you are changing. Keep the section headers and bullet labels exactly as they are in the schema. **Never drop a `## Pipelines` or `## Allowed statuses` block that was in the file just because this edit targeted a different field** — a field edit must round-trip the v0.2 sections untouched.
+Rewrite `{cwd}/.tld/campaign.md` preserving **every section currently present** — the four required sections, the optional `## Allowed statuses`, and a retired `## Pipelines` block an old file may still carry — and every field byte-for-byte, except the one line (or, for step 4b, the one whole section) you are changing. Keep the section headers and bullet labels exactly as they are in the schema. **Never drop a section that was in the file just because this edit targeted a different field** — a field edit must round-trip every other section untouched.
 
 If the user changed **Project name**, also update the `# Campaign: {Project name}` title line at the top of the file.
 
 If the user set **Reset command** and the file has no such line, add `- Reset command: {new}` as the last line of `## Stack`: it is the one optional v0.3 field (docs/CAMPAIGN_SCHEMA.md), and a file without it is still valid.
 
-Do NOT introduce sections outside the v0.2 allowlist (`Project`, `Test Commands`, `Stack`, `Commit format`, `Pipelines`, `Allowed statuses`), do NOT re-order the existing sections, and do NOT add fields that are not in the schema.
+Do NOT introduce sections outside the allowlist (`Project`, `Test Commands`, `Stack`, `Commit format`, `Allowed statuses`), do NOT re-order the existing sections, and do NOT add fields that are not in the schema.
 
 ### 8. Confirm
 
@@ -144,12 +142,9 @@ When you present the "What's next?" options at the end of your output, the user 
 > **1.** /campaign-edit — edit another field
 >    Best for: more changes to make
 
-> **2.** /campaign-show — review the updated campaign
->    Best for: confirm the edit saved correctly
-
-> **3.** /tld-setup — jump into the next ticket
+> **2.** /tld-setup — jump into the next ticket
 >    Best for: done configuring, back to work
 
-Type **1**, **2**, or **3** to proceed.
+Type **1** or **2** to proceed.
 
 **HARD STOP: After outputting the above, you are DONE. Do NOT invoke any other skill. Wait for the user to pick an option or type a command.**

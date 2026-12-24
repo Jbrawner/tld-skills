@@ -10,7 +10,7 @@ description: |
 
 # TLD Setup
 
-You are preparing the next ticket for test-led development. Your job is to identify the right ticket, pull its full context from the issue tracker, and give the user everything they need to review before running `/tld-write-tests` or `/tld-partial-auto`.
+You are preparing the next ticket for test-led development. Your job is to identify the right ticket, pull its full context from the issue tracker, and give the user everything they need to review before running `/tld-write-tests` or `/tld-full-auto`.
 
 ## Inputs
 
@@ -70,18 +70,18 @@ Skip to step 4.
 
 1. Call `list_milestones` for the configured project, sorted by `sortOrder` ascending.
 2. If the result is empty, stop and output:
-     "No milestones in project '{project name}' — run /campaign-plan or /milestone-create to create one."
+     "No milestones in project '{project name}' — create one in the tracker first (Jira: a Story), then add its tickets with /tld-ticket."
 3. Walk the milestones in order. For each milestone:
    a. Call `get_milestone` to read its description.
    b. Parse the `## Order` section using the algorithm in step 3.
    c. If the `## Order` section is missing or yields zero ticket IDs, stop and output:
-        "Milestone '{name}' has a malformed or missing `## Order` section. Run /milestone-sync to repair it."
+        "Milestone '{name}' has a malformed or missing `## Order` section. Fix it by hand: one numbered line per ticket."
    d. For each ticket ID in the parsed Order, look up its status (batched `list_issues` or per-ticket `get_issue`).
    e. Return the first ticket that is **not work-complete** — skip Done, Canceled, and the project's pre-merge status alike. All three mean the ticket's work is finished; see [docs/DONE_MEANS_MERGED.md](../docs/DONE_MEANS_MERGED.md) § Two questions, two tests.
 
-   _Note: Mode B intentionally accepts In-Progress tickets — this is how `/tld-setup` recovers an orphaned ticket from a prior session. `/tld-next` does the opposite (walks Order skipping In-Progress) because, in `/tld-next`'s frame, the In-Progress ticket is the one it just closed out to the pre-merge status. The divergence is deliberate._
+   _Note: Mode B intentionally accepts In-Progress tickets — this is how `/tld-setup` recovers an orphaned ticket from a prior session. The walks in `/tld-commit`, `/tld-pr` and `/tld-skip` do the opposite (they skip In Progress), because there an In-Progress ticket is one another session holds. The divergence is deliberate._
 4. If every ticket in every milestone is work-complete (Done, Canceled, or pre-merge), stop and output:
-     "All tickets in all milestones are resolved. Nothing to do." If any of them are sitting in the pre-merge status, add: "{N} are awaiting a merge — run /tld-dashboard to see which."
+     "All tickets in all milestones are resolved. Nothing to do." If any of them are sitting in the pre-merge status, add: "{N} are awaiting a merge — /tld-gate closes them out once merged."
 
 ### 3. Parse the `## Order` section
 
@@ -172,7 +172,7 @@ Record the classification. Use it in step 10 to pick the right options block.
 
 Skip for manual-QA tickets. For code tickets, pick which option to mark **(Recommended)** in the output block.
 
-**Default:** mark `/tld-partial-auto` as Recommended.
+**Default:** mark `/tld-full-auto` as Recommended.
 
 **Flip to `/tld-build`** if ANY of these are true:
 - Ticket has a `no-tests` or `build-only` label
@@ -182,7 +182,7 @@ Skip for manual-QA tickets. For code tickets, pick which option to mark **(Recom
 - Ticket description or AC mentions any of: `endpoint`, `route`, `RLS`, `policy`, `migration`, `auth`, `permission`, `secret`, `credentials`
 - "Files to Create/Modify" lists 5 or more files
 
-Evaluate `/tld-build` first, then `/tld-write-tests`. If no flip rule matches, the default stays `/tld-partial-auto`. Only one option gets the marker. Never mark `/tld-dashboard`, `/tld-side-quest`, `/npc-partial`, or `/npc-full` **in the TLD-ticket options block** — the NPC variants are intentionally listed last there because they skip testing and are rarely the right call for real implementation tickets. (The NPC-ticket options block does intentionally mark `/npc-partial` as Recommended — see "Flow selection (TLD vs NPC)" below; that is not a contradiction with this rule, it is the NPC-ticket case being handled separately.) Do not add a "Why recommended" line. The existing "Best for:" lines already explain the tradeoff.
+Evaluate `/tld-build` first, then `/tld-write-tests`. If no flip rule matches, the default stays `/tld-full-auto`. Only one option gets the marker. Never mark `/npc-partial` **in the TLD-ticket options block** — it is listed last there because it skips testing and is rarely the right call for real implementation tickets. (The NPC-ticket options block does intentionally mark `/npc-partial` as Recommended — see "Flow selection (TLD vs NPC)" below; that is not a contradiction with this rule, it is the NPC-ticket case being handled separately.) Do not add a "Why recommended" line. The existing "Best for:" lines already explain the tradeoff.
 
 `/tld-audit` is recommended at build-time (see `/tld-build`'s post-implementation hint), not at setup-time — it only has signal once a diff exists. Do not include it as a setup-time flip target.
 
@@ -234,12 +234,12 @@ Then tell the user:
 - Render a compact recommendation block from the ticket's `labels` array. Extract the value after `model:` from any `model:*` label (expected: `opus`, `sonnet`, `haiku`) and the value after `effort:` from any `effort:*` label (expected: `low`, `medium`, `high`). Then:
   - Output a single line in the form **Recommended:** model `{model}` · effort `{effort}` — using `·` as the separator. Omit the `model `{model}`` portion if there is no `model:*` label; omit the `effort `{effort}`` portion if there is no `effort:*` label; if neither label is present, omit the entire line (and the warning line below) — do NOT render a placeholder.
   - Directly below that line, ONLY if a `model:*` label is present AND the currently running Claude Code model's family does not match the recommendation, add a warning line in the form: ⚠️ Current model is `{current}` — run `/model {recommended}` to match. Determine the current family by reading the environment preamble (which names the model like "Opus 4.8", "Sonnet 4.6", or "Haiku 4.5") and mapping that family to `opus` / `sonnet` / `haiku` (lowercase) for comparison. If the current family matches the `model:*` value, omit the warning line entirely. If there is no `model:*` label, omit the warning line entirely (never compare effort — effort is display-only and has no Claude Code runtime setting).
-  - Directly below the recommendation line (and the warning line, if shown), add a **tailored hint line** that nudges the user toward manual stepping or `/tld-partial-auto` based on the model+effort combination. The line starts with `Consider:` and is a single sentence. Use this mapping, evaluated in order — the first matching rule wins:
-    1. `model:haiku` (any effort) → `Consider: Haiku-scoped work is mechanical — /tld-partial-auto is fine.`
-    2. `model:opus` + `effort:high` → `Consider: Opus + high suggests pattern-setting / architectural work — manual stepping may give more control than /tld-partial-auto.`
-    3. `model:sonnet` + `effort:high` → `Consider: Sonnet + high is meaningful design — either manual stepping or /tld-partial-auto with careful review works.`
+  - Directly below the recommendation line (and the warning line, if shown), add a **tailored hint line** that nudges the user toward manual stepping or `/tld-full-auto` based on the model+effort combination. The line starts with `Consider:` and is a single sentence. Use this mapping, evaluated in order — the first matching rule wins:
+    1. `model:haiku` (any effort) → `Consider: Haiku-scoped work is mechanical — /tld-full-auto is fine.`
+    2. `model:opus` + `effort:high` → `Consider: Opus + high suggests pattern-setting / architectural work — manual stepping may give more control than /tld-full-auto.`
+    3. `model:sonnet` + `effort:high` → `Consider: Sonnet + high is meaningful design — either manual stepping or /tld-full-auto with a careful manual check works.`
     4. `effort:high` (any other model, e.g. model label missing) → `Consider: effort:high — lean toward manual stepping.`
-    5. `model:sonnet` + `effort:low` → `Consider: Sonnet + low is mechanical — /tld-partial-auto is fine.`
+    5. `model:sonnet` + `effort:low` → `Consider: Sonnet + low is mechanical — /tld-full-auto is fine.`
     6. `model:sonnet` + `effort:medium` → omit the hint line entirely (this is the default case, no nudge needed).
     7. Any other combination (including a ticket with only one of the two labels that doesn't match a rule above) → omit the hint line entirely.
     Skip the hint line entirely if neither label is present (the recommendation line itself is already omitted in that case).
@@ -256,7 +256,7 @@ Read `.tld/campaign.md` for `Test Commands.Backend` (the canonical signal).
 
 **TLD ticket** — everything else (the default).
 
-When the classification is NPC, render the options block with `/npc-partial` and `/npc-full` as positions 1 and 2 (recommended); demote `/tld-partial-auto` and `/tld-build` to lower positions. When the classification is TLD, keep the standard ordering with NPC variants listed last.
+When the classification is NPC, render the options block with `/npc-partial` as position 1 (recommended) and `/tld-build` as position 2. When the classification is TLD, keep the standard ordering with `/npc-partial` listed last.
 
 Then present the options block based on the ticket type classification from step 8 AND the TLD/NPC flow-selection above.
 
@@ -270,29 +270,19 @@ Then present the options block based on the ticket type classification from step
 >    Best for: complex tickets, new patterns, unfamiliar territory
 >    Flow: write-tests → build → (audit) → run-test → next
 
-> **2.** /tld-partial-auto — automated pipeline
->    Best for: small, straightforward tickets you're confident about
->    Gates: 2 stops (test review, QA approval)
+> **2.** /tld-full-auto {TICKET-ID} — the whole pipeline, hands off
+>    Best for: most code tickets
+>    Stops: only when something is wrong, then at the verified checkpoint before the commit
 
 > **3.** /tld-build — skip tests, build directly
 >    Best for: landing pages, marketing UI, frontend-only work where tests add no value
 >    Flow: build → run-test (manual QA only) → next
 
-> **4.** /tld-dashboard — review progress before diving in
->    Best for: want the big picture before starting this ticket
-
-> **5.** /tld-side-quest — handle a quick fix first
->    Best for: noticed something else before starting this ticket
-
-> **6.** /npc-partial — build → diff-review pause → commit → next, skipping tests
+> **4.** /npc-partial — build → diff-review pause → commit → next, skipping tests
 >    Best for: Small text change, things that have no functionality impact
 >    Rarely the right call for real implementation tickets — prefer 1, 2, or 3.
 
-> **7.** /npc-full — build → commit → next, no pauses, skipping tests
->    Best for: Small text change, things that have no functionality impact
->    Rarely the right call for real implementation tickets — prefer 1, 2, or 3.
-
-Type **1**, **2**, **3**, **4**, **5**, **6**, or **7** to proceed.
+Type **1**, **2**, **3**, or **4** to proceed.
 
 **If ticket is a CODE ticket AND classification is NPC, present:**
 
@@ -303,19 +293,10 @@ Type **1**, **2**, **3**, **4**, **5**, **6**, or **7** to proceed.
 > **1.** /npc-partial — build → diff-review pause → commit → next, skipping tests (Recommended)
 >    Best for: Small text change, things that have no functionality impact
 
-> **2.** /npc-full — build → commit → next, no pauses, skipping tests
->    Best for: Small text change, things that have no functionality impact, you trust the build
-
-> **3.** /tld-build — build directly, then verify manually
+> **2.** /tld-build — build directly, then verify manually
 >    Best for: NPC scope but you want a closer look before committing
 
-> **4.** /tld-dashboard — review progress before diving in
->    Best for: want the big picture before starting this ticket
-
-> **5.** /tld-side-quest — handle a quick fix first
->    Best for: noticed something else before starting this ticket
-
-Type **1**, **2**, **3**, **4**, or **5** to proceed.
+Type **1** or **2** to proceed.
 
 **If ticket is a MANUAL-QA ticket, present:**
 
@@ -327,24 +308,9 @@ Type **1**, **2**, **3**, **4**, or **5** to proceed.
 >    Best for: first-time QA, tickets with many verification steps
 >    Flow: checklist → approve each → mark Done
 
-> **2.** /tld-partial-auto — QA gate in one pass
->    Best for: quick re-verification or simple QA tickets
->    Trade-off: approve everything or nothing
+> **2.** /tld-skip — put the ticket back for later
+>    Best for: not the right moment for a walkthrough
 
-> **3.** /tld-dashboard — review progress before diving in
->    Best for: want the big picture before starting manual QA
-
-> **4.** /tld-side-quest — handle a quick fix first
->    Best for: noticed polish worth handling before starting the walkthrough
-
-> **5.** /npc-partial — build → diff-review pause → commit → next, skipping tests
->    Best for: Small text change, things that have no functionality impact
->    Rarely the right call for manual-QA tickets — prefer 1 or 2.
-
-> **6.** /npc-full — build → commit → next, no pauses, skipping tests
->    Best for: Small text change, things that have no functionality impact
->    Rarely the right call for manual-QA tickets — prefer 1 or 2.
-
-Type **1**, **2**, **3**, **4**, **5**, or **6** to proceed.
+Type **1** or **2** to proceed.
 
 **HARD STOP: After outputting the above, you are DONE. Do NOT write tests, do NOT write implementation code, do NOT invoke any other TLD skill. Wait for the user to pick an option or type a command. Your only job was setup.**

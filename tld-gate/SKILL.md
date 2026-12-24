@@ -4,8 +4,8 @@ description: |
   Milestone-boundary gate: full regression, consistency and drift checks, plus reconciliation of
   every resolved ticket against the default branch. A ticket that reads Done with no code on the
   default branch FAILS the gate; a pre-merge ticket whose merge is confirmed is moved to Done here,
-  the only place that happens outside autoland. Use when the user says "tld-gate", "gate check", or
-  when /tld-next says to. Optional milestone argument. Local database only; not run after every
+  the only place that happens outside the hub and a composed goal. Use when the user says
+  "tld-gate", "gate check", or when /tld-commit or /tld-pr says to. Optional milestone argument. Local database only; not run after every
   ticket.
 ---
 
@@ -74,7 +74,7 @@ There are two modes here. Mode A is the safe, recommended path; Mode B is a fall
 
 **Mode A — milestone ID provided as an argument (recommended):**
 
-If the user invoked `/tld-gate {milestoneId}` (this is how `/tld-next` calls it), use that ID directly. Call `get_milestone` on it to load the full description. This is the authoritative path — it cannot pick the wrong milestone.
+If the user invoked `/tld-gate {milestoneId}` (the command `/tld-commit` and `/tld-pr` print), use that ID directly. Call `get_milestone` on it to load the full description. This is the authoritative path — it cannot pick the wrong milestone.
 
 **Mode B — no argument provided (fallback, with warning):**
 
@@ -89,13 +89,13 @@ re-opened tickets, manually-flipped statuses, or parallel work across
 milestones.
 
 Recommended: re-run as `/tld-gate {milestoneId}` to gate a specific milestone.
-`/tld-next` always emits the correct ID automatically.
+`/tld-commit` and `/tld-pr` print the correct ID automatically.
 
 Continuing in fallback mode against milestone: {name} ({id})
 ```
 
 **Edge case — no Done tickets exist yet (Mode B only):** Stop and output:
-  "No Done tickets yet — /tld-gate runs after a milestone's tickets are complete. Check /tld-dashboard for current state, or run /tld-setup to start the first ticket."
+  "No Done tickets yet — /tld-gate runs after a milestone's tickets are complete. Run /tld-setup to start the first ticket."
 Do not silently select an arbitrary milestone.
 
 Load the gated milestone's full description via `get_milestone` (already done in Mode A).
@@ -339,13 +339,10 @@ Then:
 /tld-setup [first-ticket-ID of next milestone]
 ```
 
-> **2.** /tld-dashboard — review overall progress
->    Best for: want the big picture before deciding
-
-> **3.** /tld-side-quest — polish before moving on
+> **2.** /tld-ticket — file follow-up work before moving on
 >    Best for: noticed cross-ticket cleanup from the gate
 
-Type **2** or **3** to invoke those options. For option 1, run `/clear` then paste the command above.
+Type **2** to invoke that option. For option 1, run `/clear` then paste the command above.
 
 **HARD STOP: After outputting the above, you are DONE. Do NOT invoke `/tld-setup`, do NOT start the next milestone, do NOT invoke any other skill. Wait for the user to pick an option or type a command.**
 
@@ -364,12 +361,9 @@ Type **2** or **3** to invoke those options. For option 1, run `/clear` then pas
 > **1.** Fix the issues listed above, then run /tld-gate again
 >    Best for: issues are clear and in scope
 
-> **2.** /tld-side-quest — address issues in separate side quest(s)
+> **2.** /tld-ticket — file the issues as their own tickets
 >    Best for: issues are cross-ticket or need separate tracking
 
-> **3.** /tld-dashboard — see scope of issues in milestone context
->    Best for: want to understand blast radius before fixing
-
-Type **1**, **2**, or **3** to proceed.
+Type **1** or **2** to proceed.
 
 **HARD STOP: After outputting the above, you are DONE. Do NOT fix issues yourself, do NOT re-run the gate, do NOT invoke any other skill. Wait for the user to pick an option or type a command.**

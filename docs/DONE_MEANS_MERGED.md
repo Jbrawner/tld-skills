@@ -33,7 +33,7 @@ tracker had been told the work was finished.
 
 **The failure the rule prevents is overstatement.** The rule creates an opposite, deliberately
 tolerated failure: a merged ticket that still reads pre-merge because nobody ran reconciliation.
-That one understates progress, is visible on `/tld-dashboard`, and is fixed by a status change. It
+That one understates progress, is caught by the next `/tld-gate`, and is fixed by a status change. It
 is the safe direction, and the framework accepts it on purpose.
 
 ---
@@ -44,14 +44,13 @@ Four places, and in each one a merge has already been confirmed:
 
 | Path | Where Done is set | What confirms the merge |
 |---|---|---|
-| `/tld-autoland` | § 1.8, after its own squash-merge | A `gh pr view` re-read returns state `MERGED`. An unconfirmed merge parks the ticket instead. |
-| Every human-landed path | `/tld-gate` step 8, on the rows step 4.5 confirmed (reported read-only by `/tld-dashboard`) | The merge-confirmation tests below |
+| `/tld-hub` | `land`, after it merges a lane's PR | A `gh pr view` re-read returns state `MERGED`. A red, unfinished or unconfirmable PR is not merged and marks nothing. |
+| Every human-landed path | `/tld-gate` step 8, on the rows step 4.5 confirmed | The merge-confirmation tests below |
 | The composed `/tld-goal-handoff` goal | The Story mark, after `gh pr merge --squash` | A `gh pr view` re-read returns state `MERGED`; the Sub-tasks and then the Story are closed out |
 | `scripts/tld-loop.sh --merge` | The wrapper's landing phase, after its own squash-merge | A `gh pr view` re-read returns state `MERGED`; red, ceiling-hit, and unconfirmable all refuse the merge and mark nothing. The flag is per-run permission, and the inner Claude runs stay hard-denied `git push`/`gh` on every path. |
 
-Everything else — `/tld-commit`, `/tld-next`, `/tld-run-test`, `/tld-partial-auto`, `/tld-pr`,
-`/tld-side-quest`, `/npc-full`, `/npc-partial`, and `scripts/tld-loop.sh` without `--merge` — sets the
-pre-merge status or leaves the ticket In Progress. There is one narrow exception for tickets that produce no code at
+Everything else — `/tld-commit`, `/tld-run-test`, `/tld-pr`, `/npc-partial`, and
+`scripts/tld-loop.sh` without `--merge` — sets the pre-merge status or leaves the ticket In Progress. There is one narrow exception for tickets that produce no code at
 all; it is defined below and is claimed by outcome, never by label.
 
 `/tld-gate`'s hierarchy rollup (Story → Epic) is unaffected in principle: it fires only when every
@@ -219,8 +218,7 @@ differing modification yields UNKNOWN rather than NOT MERGED.
 ### UNKNOWN is not MERGED
 
 If no test returns a definite answer — no PR, no branch left to test, no file list on the ticket —
-the verdict is **UNRESOLVED**, it is reported to a human, and the ticket is not marked Done. This
-mirrors `/tld-autoland`'s rule that "I could not tell" is treated identically to "it failed." A
+the verdict is **UNRESOLVED**, it is reported to a human, and the ticket is not marked Done. "I could not tell" is treated identically to "it failed." A
 status the framework cannot verify is a status the framework does not write.
 
 ### Finding what to test
@@ -229,8 +227,7 @@ Resolve a ticket's branch or files in this order, and record which source answer
 
 1. A PR whose head branch names the ticket (Test 0).
 2. A remote branch matching the ticket key: `git ls-remote --heads origin | grep -i "$KEY"`.
-3. The ticket's own record — `/tld-autoland` merge receipts and `/tld-writeup` completion comments
-   name the commit and branch.
+3. The ticket's own record — a comment that names the commit or branch.
 4. The ticket's **Files to Create/Modify** list, tested for presence on the default branch (Test 2's
    added-file rule, applied to the listed paths).
 5. Nothing resolves → **UNRESOLVED.** Report it; do not guess.
@@ -239,9 +236,8 @@ Resolve a ticket's branch or files in this order, and record which source answer
 
 ## Reconciliation
 
-The check that answers *"which tickets read Done but have no code on the default branch?"* It runs
-in two places: `/tld-dashboard` reports it (read-only), and `/tld-gate` acts on it at the milestone
-boundary.
+The check that answers *"which tickets read Done but have no code on the default branch?"* `/tld-gate`
+runs it and acts on it at the milestone boundary.
 
 Scope it to the milestone's tickets, or to the project when run standalone. **Run `git fetch origin`
 once first** — every test below compares against `origin/{default}`, and a stale remote ref reports
@@ -258,9 +254,6 @@ For each ticket:
 | Pre-merge | NOT MERGED | ⏳ in flight | Normal, PR still open |
 | Pre-merge | UNKNOWN / UNRESOLVED | ⏳ in flight | Same handling — an unverifiable pre-merge ticket is not a defect, it is just not closeable yet |
 | In Progress / Todo | anything | — | Out of scope |
-
-**`/tld-dashboard`** prints the table and the exact command to fix each row. It writes nothing —
-that is its contract.
 
 **`/tld-gate`** applies it at the milestone boundary:
 

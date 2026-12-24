@@ -21,15 +21,15 @@ Jira carries its own caveats that Linear does not — order comes from Jira's na
 
 Even on the "supported" Linear tracker, the MCP surface the skills call does not expose every Linear field. `save_milestone` accepts `name`, `description`, and `targetDate` — but not `sortOrder`. Linear's GraphQL has a `projectMilestoneReorder` mutation, but the Linear MCP connector does not surface it.
 
-This matters because `/tld-setup` picks the next ticket by walking milestones in `sortOrder` ascending. When `/campaign-plan` or `/milestone-create` creates a new milestone, Linear assigns it a higher `sortOrder` than any existing milestone, so the new one lands at the bottom of the list. That is rarely what you want if you are inserting a "Phase 2" between existing milestones, or creating a build milestone that should run before an existing docs milestone.
+This matters because `/tld-setup` picks the next ticket by walking milestones in `sortOrder` ascending. Milestones are created by hand, and Linear gives a new one a higher `sortOrder` than any existing milestone, so it lands at the bottom of the list. That is rarely what you want if you are inserting a "Phase 2" between existing milestones, or creating a build milestone that should run before an existing docs milestone.
 
-Workaround: after any skill that creates or splits milestones, open Project → Milestones in the Linear UI and drag the milestones into the intended order. The skills cannot do this for you. `/tld-setup`'s pick reflects whatever is in the UI, so the manual fix only needs to happen once per reorder.
+Workaround: after creating or splitting a milestone, open Project → Milestones in the Linear UI and drag the milestones into the intended order. The skills cannot do this for you. `/tld-setup`'s pick reflects whatever is in the UI, so the manual fix only needs to happen once per reorder.
 
 Fixing this upstream means wiring `projectMilestoneReorder` into the Linear MCP connector. Deferred until the connector exposes it.
 
 ## Tracker API unreachable
 
-There is no offline mode. Every skill that calls the tracker (`/tld-setup`, `/tld-write-tests`, `/tld-build`, `/tld-run-test`, `/tld-align`, `/tld-audit`, `/tld-commit`, `/tld-next`, `/tld-skip`, `/tld-cancel`, `/tld-gate`, `/tld-partial-auto`, `/tld-side-quest`, `/tld-save-point`, `/tld-dashboard`, `/tld-ticket`, `/campaign-plan`, `/milestone-create`, `/milestone-sync`, `/campaign-test`) aborts on the first network error, auth failure, rate limit, or 5xx — there is no retry, no exponential backoff, no fallback to cached state. Read-only skills like `/tld-write-tests` and `/tld-audit` still abort on tracker errors because they embed the canonical "Require current ticket (strict)" block, which queries the tracker at step 1.
+There is no offline mode. Every skill that calls the tracker (`/tld-setup`, `/tld-write-tests`, `/tld-build`, `/tld-run-test`, `/tld-align`, `/tld-audit`, `/tld-commit`, `/tld-pr`, `/tld-skip`, `/tld-gate`, `/tld-ticket`, `/npc-partial`) aborts on the first network error, auth failure, rate limit, or 5xx — there is no retry, no exponential backoff, no fallback to cached state. Read-only skills like `/tld-write-tests` and `/tld-audit` still abort on tracker errors because they embed the canonical "Require current ticket (strict)" block, which queries the tracker at step 1.
 
 This is intentional. The campaign file has no ticket-order or status cache by design, so there is nothing to fall back to. Running half a pipeline against stale local data and reporting "partial success" would mask drift that the user cannot see; failing fast keeps the agent honest.
 

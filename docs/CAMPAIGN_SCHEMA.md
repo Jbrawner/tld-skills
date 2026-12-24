@@ -1,9 +1,8 @@
 # Campaign schema (`.tld/campaign.md`)
 
 This is the canonical schema reference for the per-repo `.tld/campaign.md` file. The
-`campaign-init`, `campaign-edit`, `campaign-validate`, and `campaign-test` skills all follow
-it, and `tld-orchestrate` reads the optional `## Pipelines` section defined here. When any of
-those skills and this document disagree, this document is the source of truth.
+`campaign-init` and `campaign-edit` skills follow it. When either skill and this document
+disagree, this document is the source of truth.
 
 The file lives at `{repo}/.tld/campaign.md`, one per repo, gitignored. There is no global or
 active campaign.
@@ -13,13 +12,13 @@ active campaign.
 | Version | Sections |
 |---|---|
 | v0.1 | The four required sections: `Project`, `Test Commands`, `Stack`, `Commit format`. |
-| v0.2 | v0.1 plus two **optional** sections: `Pipelines`, `Allowed statuses`. |
+| v0.2 | v0.1 plus one **optional** section: `Allowed statuses`. (`Pipelines`, the other v0.2 section, is retired: nothing reads it, and a file that still has one stays valid.) |
 | v0.3 | v0.2 plus one **optional** field in `Stack`: `Reset command`. |
 
 v0.2 is a strict superset. **A file with only the four v0.1 sections is a valid v0.2 file and
-behaves exactly as it did under v0.1** — the two new sections are opt-in, and every consumer
-treats their absence as "use the built-in default." There is no version marker line in the
-file; a file is v0.2 simply if it uses a v0.2 section. v0.3 adds one optional field the same way,
+behaves exactly as it did under v0.1** — the new section is opt-in, and every consumer
+treats its absence as "use the built-in default." There is no version marker line in the
+file; a file is v0.2 simply if it uses the v0.2 section. v0.3 adds one optional field the same way,
 `Stack.Reset command`: absent means the built-in default, and a file is v0.3 simply if it carries
 the field.
 
@@ -59,44 +58,7 @@ and, where two projects can share a port, by container. A lane picks one with th
 test commands carry (`. <file> && <command>`); the local DB safety check refuses any database
 the line does not name.
 
-## Optional sections (v0.2)
-
-### `## Pipelines`
-
-Per-type step lists that override the built-in team-standard flow. This section holds a fenced
-`yaml` block: a map of pipelines keyed by ticket type. It is **local overrides only** — anything
-the project does not override falls back to the team standard (see Cascade below). Its absence
-means "use the built-in standard," which is the common case.
-
-```markdown
-## Pipelines
-
-```yaml
-pipelines:
-  default:                 # leaf; anything unlisted inherits this
-    - skill: tld-setup
-    - skill: tld-write-tests
-    - skill: tld-build
-    - skill: tld-audit
-    - skill: tld-run-test
-    - skill: tld-commit
-    - skill: tld-writeup
-    - skill: tld-next
-  bug:     { use: default }
-  subtask: { use: default }
-
-  story:                   # container; fires when children are done
-    trigger: all_children_done
-    steps:
-      - skill: tld-gate
-      - skill: tld-story-review
-      - skill: tld-spot-check
-```
-```
-
-Per-step keys the runner honors: `skill:` (required), `stop_after:` (default `false`), `on_fail:`
-(default `tld-align`), `retries:` (default `2`). **The consumer of record is `tld-orchestrate`;
-this section's shape must match what that skill parses.** Do not define a divergent shape here.
+## Optional section (v0.2)
 
 ### `## Allowed statuses`
 
@@ -141,44 +103,18 @@ database resets it as before.
 
 ## Known-section allowlist
 
-The complete set of section headings a valid campaign file may contain:
+The complete set of section headings `campaign-init` and `campaign-edit` write:
 
-`Project`, `Test Commands`, `Stack`, `Commit format`, `Pipelines`, `Allowed statuses`.
+`Project`, `Test Commands`, `Stack`, `Commit format`, `Allowed statuses`.
 
-`campaign-validate` (and `campaign-test`'s schema pass) **reject any section heading outside this
-set** as a genuinely unknown section. The four v0.1 headings are always in the set, so a v0.1-only
-file validates unchanged; the two v0.2 headings are accepted when present. This is the additive
-guarantee: adding v0.2 support does not loosen the schema into "anything goes," and it does not break
-a file that carries a `## Pipelines` block.
-
-## The config cascade and the team-standard location
-
-Pipeline resolution has four layers, base to most-specific. Nothing is ever undefined — everything
-falls back toward the base:
-
-```
-shared team-standard file  →  built-in default (fallback)  →  project override (## Pipelines)  →  type override
-```
-
-| Layer | Where it lives | When it applies |
-|---|---|---|
-| Shared team-standard file | `$WORKFLOW_SHARE_DIR/pipelines/team-standard.yaml`, installed into each agent home by the shared `install.sh` (DROSS-23) | The team-wide base flow, shared by both runtimes so neither copy drifts |
-| Built-in default | Hardcoded in `tld-orchestrate` | Fallback used whenever the shared file is not installed — this is today's behavior |
-| Project override | `## Pipelines` in this file | Per-project changes to specific ticket-type flows |
-| Type override | A specific ticket-type key inside `## Pipelines` | The narrowest, per-type flow |
-
-`WORKFLOW_SHARE_DIR` follows the shared-infrastructure convention (neutral `WORKFLOW_*`, falling back
-to `CODEX_*`), so the same file serves the Codex and Claude paths. Until DROSS-23 installs the shared
-file, the built-in default in `tld-orchestrate` **is** the team standard, and behavior is exactly as
-today.
+Neither skill creates a heading outside this set. `campaign-edit` keeps a retired `## Pipelines` block
+byte for byte when an old file still has one.
 
 ## Backward compatibility
 
-- A campaign.md with only the four v0.1 sections validates, scaffolds, and edits exactly as it did
+- A campaign.md with only the four v0.1 sections scaffolds and edits exactly as it did
   under v0.1.
 - A campaign.md without `Stack.Reset command` gates exactly as it did under v0.2: `/tld-gate` uses
   the platform's reset under the lane prefix, and never on a shared stack.
-- The `campaign-*` skills are Claude-path skills; the Codex path does not run them, so the stricter
-  reject-unknown validation cannot affect a default Codex run.
 - Every v0.2 consumer treats an absent section as "use the built-in default," so opting out is the
   default.

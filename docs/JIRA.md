@@ -19,7 +19,7 @@ A skill takes the Jira path when `.tld/campaign.md` → Project → `Issue track
 | Order of tickets | **Jira native rank** of the sub-tasks | `ORDER BY Rank ASC`. No hand-kept `## Order` list. |
 | Ticket prefix | **Jira project key** (e.g. `WEB`, `API`, `APP`) | The key used for `acli --project`, JQL `project = <KEY>`, board URLs, and branch names. Issue keys are `PREFIX-NNN`, same shape as Linear, so the `({prefix}-\d+)` parser is unchanged. |
 | Status: Todo / In Progress / Done / Canceled | Jira **status category** (`To Do` / `In Progress` / `Done`) | "Canceled" is a Done-category status matched by name (see [statuses](#statuses)). |
-| `model:*` / `effort:*` / `side-quest` labels | Plain Jira **labels** | Free text, no color, no description (see [labels](#labels)). |
+| `model:*` / `effort:*` / `no-tests` labels | Plain Jira **labels** | Free text, no color, no description (see [labels](#labels)). |
 | "Me" (current user) | `atlassianUserInfo` → `accountId`, or JQL `currentUser()` | Needed for the multi-person concurrency fix. |
 
 **Why Story + Sub-task and not Epic.** This workspace uses the standard Jira hierarchy: Epic (level 1) → Story/Task/Bug (level 0) → Sub-task (level -1). A Story cannot parent a Task or Bug — those are siblings. The chosen model is **milestone = Story, ticket = Sub-task**, because a Story *can* parent Sub-tasks, which gives the "container with ordered tickets inside it" shape. (An Epic-as-milestone model is also viable but was not chosen.)
@@ -39,9 +39,7 @@ Resolve "the next ticket" on Jira:
 
 "Are all tickets in this milestone resolved?" (milestone completion check) = every Sub-task of the Story is in the Done status category.
 
-**Authoring (`/campaign-plan`, `/milestone-create`):** create the milestone Story, then create the child Sub-tasks in the intended order (pass `parent` = the Story key; newly created sub-tasks rank at the bottom by default, so create them in sequence). There is no Order text to write. Humans reorder by dragging in the backlog; the drag-rank is authoritative.
-
-**`/milestone-sync` is essentially retired on the Jira path.** Its entire job on Linear was authoring or repairing the `## Order` text. With no text list to repair, the Jira branch is a no-op aside from an optional check that the Story has child sub-tasks and they are ranked.
+**Authoring:** create the milestone Story in Jira, then its child Sub-tasks with `/tld-ticket` in the intended order (pass `parent` = the Story key; newly created sub-tasks rank at the bottom by default, so create them in sequence). There is no Order text to write or repair. Humans reorder by dragging in the backlog; the drag-rank is authoritative.
 
 ### Confirmed against the live instance
 
@@ -106,12 +104,12 @@ Guard rails:
 
 ## Labels
 
-The nine required TLD labels (`model:sonnet`, `model:opus`, `model:haiku`, `effort:low`, `effort:medium`, `effort:high`, `side-quest`, `no-tests`, `auto-land`) map to plain Jira labels — the same strings. Jira labels differ from Linear labels:
+The seven required TLD labels (`model:sonnet`, `model:opus`, `model:haiku`, `effort:low`, `effort:medium`, `effort:high`, `no-tests`) map to plain Jira labels — the same strings. Jira labels differ from Linear labels:
 
-- **No color, no description.** The color/description columns from the canonical labels table do not apply on the Jira path; only the eight names matter.
-- **No create step.** Any string becomes a valid label the moment it is first applied. There is no label registry to bootstrap, so `/campaign-init`'s "create the nine labels" step is a **no-op** on Jira.
-- **Weaker safety net.** A mistyped label (`modle:opus`) does not error the way a missing Linear label does. `/campaign-test`'s label audit can only report which of the eight are currently in use, not which are "defined."
-- **Routing labels matter more than the rest.** `no-tests` (and its accepted synonym `build-only`) is not cosmetic: `/tld-full-auto` reads it to skip the RED phase, and `/tld-goal-handoff` reads it to tag a ticket's flow. A typo here does not fail loudly — the ticket just silently takes the normal test-verified path and stops when it cannot write tests. `auto-land` is the other routing label: it is the sole eligibility gate for `/tld-autoland`, and a typo fails **safe** — the ticket is skipped with "not labeled `auto-land`" rather than merged. There is no synonym for it, deliberately; a flow that merges into the default branch should match one exact string and nothing else.
+- **No color, no description.** The color/description columns from the canonical labels table do not apply on the Jira path; only the seven names matter.
+- **No create step.** Any string becomes a valid label the moment it is first applied. There is no label registry to bootstrap, so `/campaign-init`'s "create the seven labels" step is a **no-op** on Jira.
+- **Weaker safety net.** A mistyped label (`modle:opus`) does not error the way a missing Linear label does. Nothing reports it.
+- **One routing label matters more than the rest.** `no-tests` (and its accepted synonym `build-only`) is not cosmetic: `/tld-full-auto` reads it to skip the RED phase, and `/tld-goal-handoff` reads it to tag a ticket's flow. A typo here does not fail loudly — the ticket just silently takes the normal test-verified path and stops when it cannot write tests.
 
 ---
 
@@ -197,24 +195,6 @@ A missing `issuelinks` field in the default view is not proof that a ticket has 
 
 ---
 
-## Completion comment + handoff (tld-writeup)
-
-`tld-writeup` posts the standardized completion comment and writes the machine-readable handoff. On Jira:
-
-- **Post/update the comment idempotently.** Use `addOrEditJiraIssueComment` with `contentFormat: markdown`. The
-  comment's first line is the marker `# <KEY> complete — <title>` and its Handoff block carries
-  `Run: <session id>`. To avoid duplicates, read existing comments first
-  (`listJiraIssueComments`; page with `startAt` until `isLast` is true), find the one bearing this ticket's
-  marker **and** the same `Run:` id, and if present pass its `id` as `commentId` to update in place;
-  otherwise add a new comment. Exactly one completion comment per ticket +
-  run.
-- **Write the handoff into the shared checklist.** The Handoff field names are the existing checklist keys
-  (`handoff_state`, `handoff_validation_summary`, `handoff_changed_files_summary`, `handoff_token_usage`,
-  `handoff_blocker`) written via `agent-checklist set --field <name> --value <value>`, then
-  `agent-checklist check --key handoff_state_recorded`. This is tracker-independent — the same keys are used
-  on Linear — but it is the signal the orchestrator reads to know the ticket is done, so it must be written
-  even though the comment already carries the same block in prose.
-
 ## Audit-findings comment (tld-audit)
 
 `tld-audit` records its **low/medium non-blocker** findings as one standardized, machine-aggregatable
@@ -227,7 +207,7 @@ comment per ticket. On Jira:
   per ticket, updated on every re-run (not one per run, not one per finding).
 - **The shape** carries a `Summary: <N> findings · <O> open · <R> resolved` line and a fixed-column table
   (`id | severity | status | location | summary`). The marker line and the `Summary:` line are the stable
-  contract `tld-story-review` parses to roll up Open/Resolved counts per child; the table is per-finding
+  contract a reader parses to roll up Open/Resolved counts per child; the table is per-finding
   detail. Stable per-ticket `id`s let a finding flip `open → resolved` across re-runs without renumbering.
 - **HIGH findings are not written here** — they are blockers surfaced by the audit's hard-stop, not
   non-blockers. Only `low` and `medium` land in this comment.
