@@ -1,7 +1,7 @@
 ---
 name: tld-commit
 description: |
-  Commit verified work after a side quest or an interrupted flow. Use when the user says
+  Commit verified work: the per-ticket landing after /tld-full-auto, or an interrupted flow. Use when the user says
   "tld-commit", "commit the ticket", "finish the commit", "approve the commit". Re-runs the tests,
   then offers commit-and-progress (commit, move the ticket to the pre-merge status, surface the next
   ticket) or commit-only (a mid-ticket checkpoint). Pushes the feature branch after committing.
@@ -12,7 +12,7 @@ description: |
 
 # TLD Commit
 
-You are picking up a pending commit. The user was at (or past) the tld-run-test approval gate, chose to do something else (side quest, break, new conversation), and now wants to finalize the commit.
+You are picking up a pending commit. The user was at (or past) the tld-run-test approval gate, chose to do something else (a break, another task, a new conversation), and now wants to finalize the commit.
 
 **No commit happens without the user's explicit approval. This is a hard rule.**
 
@@ -20,8 +20,8 @@ You are picking up a pending commit. The user was at (or past) the tld-run-test 
 
 ## When to use this
 
-- After a `/tld-side-quest` when there are uncommitted TLD changes
-- Resuming from a `/tld-save-point` that detected pending changes
+- Right after `/tld-full-auto` stops at its verified checkpoint, for every ticket of a Story but its last
+- In a new conversation that finds the current ticket's work uncommitted
 - User explicitly asks to commit the current ticket's work
 
 ## Process
@@ -57,7 +57,7 @@ If there are no uncommitted changes, stop: "No pending changes found. Nothing to
 
 ### 2. Resolve current ticket
 
-**Case A0 — same-session setup context (check this first):** if THIS session already ran a formal `/tld-setup` whose output carries the active ticket (ID, AC, Files to Create/Modify) and nothing since indicates the ticket changed — no `/tld-next`, `/tld-skip`, or `/tld-cancel` has run, and the user has not said otherwise — use that in-conversation context as the current ticket and skip the tracker query below. A session without that context falls through to the cases below unchanged.
+**Case A0 — same-session setup context (check this first):** if THIS session already ran a formal `/tld-setup` whose output carries the active ticket (ID, AC, Files to Create/Modify) and nothing since indicates the ticket changed — `/tld-skip` has not run, no other ticket was set up or landed since, and the user has not said otherwise — use that in-conversation context as the current ticket and skip the tracker query below. A session without that context falls through to the cases below unchanged.
 
 Resolve "me" via the tracker's current-user call, then query the configured project for issues that are In Progress AND assigned to me (see docs/JIRA.md for Jira, docs/ADAPTERS.md for Linear).
 
@@ -105,7 +105,7 @@ Otherwise say in one line which named database the commands reach and what set i
 
 ### 3. Re-run tests
 
-Since the codebase may have changed (side quest, manual edits), re-run tests to make sure everything still passes.
+Since the codebase may have changed (manual edits, other work on the branch), re-run tests to make sure everything still passes.
 
 **Resolve the test command:**
 
@@ -145,7 +145,7 @@ Report the failures and present options:
 > **2.** Fix manually, then run /tld-commit again
 >    Best for: complex failures you want to debug yourself
 
-> **3.** /tld-side-quest — bail to something else and come back
+> **3.** /tld-skip — put the ticket back and work on something else
 >    Best for: need a detour to understand the issue
 
 Type **1**, **2**, or **3** to proceed.
@@ -188,8 +188,8 @@ Then ask **how to land it.** Coming out of /tld-full-auto or /tld-run-test the t
 > **2.** Commit only: commit and leave [TICKET-ID] In Progress
 >    Best for: a checkpoint when more work remains on this ticket. You'll run /tld-commit again and pick "commit and progress" once its work is actually finished.
 
-> **3.** /tld-side-quest: handle another quick fix first
->    Best for: noticed another polish item before committing
+> **3.** /tld-ticket: file something you noticed, then come back to this gate
+>    Best for: a polish item that is not this ticket's work
 
 > **4.** Describe what looks wrong, and I'll help fix it
 >    Best for: spotted something that needs correction
@@ -202,7 +202,7 @@ Type **1**, **2**, **3**, or **4** to proceed.
 - "1", "commit and progress", "progress", "commit and update the ticket", "mark done", "done", "land it" → **Commit and progress**: do step 6, step 6a, then step 7. (A user who says "mark done" is saying "this ticket is finished," which is the mode this option means. It still does not write a done-category status — step 7 says what it writes instead, and step 8 tells the user.)
 - "2", "commit only", "just commit", "checkpoint", or a bare "commit" → **Commit only**: do step 6, then stop (skip step 7; the ticket stays In Progress).
 - Any other generic approval that names no mode ("approve", "lgtm", "looks good", "ship it", "go", "ok", "proceed", "yes"; see STANDARDS.md § Approval keyword set) → take the **Recommended** option 1, **Commit and progress**: do step 6, step 6a, then step 7.
-- "3" or "side quest" → invoke `/tld-side-quest`, come back later with `/tld-commit`.
+- "3" → invoke `/tld-ticket`, then come back to this gate.
 - User describes a problem → suggest `/tld-align` or a manual fix.
 
 Read it the way the user phrased it: **"commit and update the ticket" / "commit and progress" moves the ticket out of the working set (a tracker write) and advances, while a bare "commit" lands just the code and leaves the ticket In Progress.** Do NOT treat silence, partial responses, or questions as approval. Whichever mode lands, step 8 states exactly what happened — including the status it actually wrote — so the user is never left re-running the same command blind.
@@ -280,7 +280,7 @@ If the user chose **Commit and progress**:
    - Walk the Order from the current ticket forward and pick the first ticket whose status is `Todo` (skip every work-complete status — Done, Canceled, and the pre-merge status — plus In Progress).
    - **Next Todo found** → next action is `/tld-setup {next-id}`.
    - **No next Todo** (every later entry is work-complete or In Progress) → next action is `/tld-gate {milestoneId}` — substitute the milestone's actual `id`; never emit the literal `{milestoneId}`. If you cannot capture the id, fall back to a no-arg `/tld-gate` and warn the user explicitly.
-   - **Order section malformed or missing** → note it (the commit and the status change already landed): "Committed {ticket} and moved it to {pre-merge status}, but couldn't resolve the next ticket — the milestone Order section is malformed. Run /milestone-sync to repair it." Do not invoke `/milestone-sync` yourself.
+   - **Order section malformed or missing** → note it (the commit and the status change already landed): "Committed {ticket} and moved it to {pre-merge status}, but couldn't resolve the next ticket — the milestone Order section is malformed. Fix it by hand: one numbered line per ticket." Do not edit it yourself.
 
 ### 8. Output
 
@@ -335,7 +335,4 @@ Then present:
 > **2.** /tld-pr — open a PR for the work so far
 >    Best for: end of the story — push the branch and open one PR for all its tickets
 
-> **3.** /tld-dashboard — review milestone progress first
->    Best for: want the big picture before continuing
-
-Type **1**, **2**, or **3** to proceed.
+Type **1** or **2** to proceed.

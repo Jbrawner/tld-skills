@@ -35,7 +35,7 @@ This skill's ticket and milestone operations are written using neutral adapter n
 
 ### 1a. Resolve current ticket
 
-**Case A0 — same-session setup context (check this first):** if THIS session already ran a formal `/tld-setup` whose output carries the active ticket (ID, AC, Files to Create/Modify) and nothing since indicates the ticket changed — no `/tld-next`, `/tld-skip`, or `/tld-cancel` has run, and the user has not said otherwise — use that in-conversation context as the current ticket and skip the tracker query below. A session without that context falls through to the cases below unchanged.
+**Case A0 — same-session setup context (check this first):** if THIS session already ran a formal `/tld-setup` whose output carries the active ticket (ID, AC, Files to Create/Modify) and nothing since indicates the ticket changed — `/tld-skip` has not run, no other ticket was set up or landed since, and the user has not said otherwise — use that in-conversation context as the current ticket and skip the tracker query below. A session without that context falls through to the cases below unchanged.
 
 Resolve "me" via the tracker's current-user call, then query the configured project for issues that are In Progress AND assigned to me (see docs/JIRA.md for Jira, docs/ADAPTERS.md for Linear).
 
@@ -142,7 +142,7 @@ Run the resolved test command from step 1b. Every new test should fail. This con
 > >
 > > **2.** /tld-build — proceed anyway (only if you're sure the test is correct)
 > >
-> > **3.** /tld-side-quest — handle a quick adjustment to the test first
+> > **3.** Describe how the test should change — I'll adjust it first
 >
 > **HARD STOP: Do NOT invoke /tld-build automatically. Wait for the user to pick an option or type a command.**
 
@@ -169,8 +169,8 @@ Then present the options block:
 > **1.** /tld-build — implement code to make tests pass (green phase)
 >    Best for: tests match the spec, ready to build
 
-> **2.** /tld-side-quest — handle a quick fix first
->    Best for: noticed something unrelated to polish
+> **2.** /tld-ticket — file something you noticed first
+>    Best for: something unrelated that is not this ticket's work
 
 Type **1** or **2** to proceed.
 

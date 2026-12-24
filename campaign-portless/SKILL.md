@@ -13,7 +13,7 @@ You are wiring up [portless](https://github.com/conradludgate/portless) — the 
 
 This skill is **idempotent** at every layer. First run on a fresh machine installs portless, trusts the local CA, syncs `/etc/hosts`, and starts the proxy daemon. Every later run skips the parts that are already done and only does the per-project bits (pick a name, pick a port, write `.claude/launch.json`, register the alias). Re-running in the same project is a no-op.
 
-This skill is named `campaign-portless` to live alongside the other campaign-prefix project-setup skills (`/campaign-init`, `/campaign-test`), but it does NOT require `.tld/campaign.md` — portless is useful in any repo, TLD-tracked or not.
+This skill is named `campaign-portless` to live alongside the other campaign-prefix project-setup skills (`/campaign-init`, `/campaign-edit`), but it does NOT require `.tld/campaign.md` — portless is useful in any repo, TLD-tracked or not.
 
 ## When to use this
 

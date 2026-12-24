@@ -102,13 +102,10 @@ When you present the "What's next?" options at the end of your output, the user 
 > **1.** /tld-setup — set up the next ticket on this clean branch (Recommended)
 >    Best for: standard flow — you recentered specifically to start fresh work
 
-> **2.** /tld-save-point — figure out where the overall project is before picking a ticket
->    Best for: returning after a break, not sure what ticket is next
+> **2.** /campaign-edit — change the project config before diving in
+>    Best for: the tracker, prefix or test commands need a fix
 
-> **3.** /campaign-show — review project config before diving in
->    Best for: double-check tracker / prefix / test commands look right
-
-Type **1**, **2**, or **3** to proceed.
+Type **1** or **2** to proceed.
 
 **HARD STOP: After outputting the above, you are DONE. Do NOT invoke any other skill. Wait for the user to pick an option or type a command.**
 

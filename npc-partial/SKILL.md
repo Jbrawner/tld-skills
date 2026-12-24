@@ -2,7 +2,7 @@
 name: npc-partial
 description: |
   No-preview-check flow for content and doc tickets whose campaign test command is "skip":
-  /tld-build, then a hard stop for a manual look at the uncommitted diff, then commit and /tld-next.
+  /tld-build, then a hard stop for a manual look at the uncommitted diff, then commit and close out.
   Use when the user says "npc-partial", "build then pause then commit". Skips /tld-run-test by
   design.
 ---
@@ -19,22 +19,20 @@ Run the content-ticket loop as a near-one-liner: implement the ticket, pause for
 
 Trigger phrases: `npc-partial`, `npc partial`, `npc partial flow`, "partial flow", "build pause commit next", "build then qa then commit".
 
-**Use `/npc-full` instead** if you trust the build enough to skip the diff-review pause and want the loop to keep moving from build straight through commit and `/tld-next` with no stops.
-
 ## Inputs
 
 What the user provides:
 - Nothing — the active In-Progress ticket is the implicit input
 
 What you read on your own:
-- The In-Progress ticket from the issue tracker (mirroring `/tld-build` and `/tld-next` resolution)
+- The In-Progress ticket from the issue tracker (the same resolution `/tld-build` uses)
 - `.tld/campaign.md` for the commit format (Pattern + Co-author trailer)
 
 ## Process
 
 ### 1. Verify the active ticket
 
-**Case A0 — same-session setup context (check this first):** if THIS session already ran a formal `/tld-setup` whose output carries the active ticket (ID, AC, Files to Create/Modify) and nothing since indicates the ticket changed — no `/tld-next`, `/tld-skip`, or `/tld-cancel` has run, and the user has not said otherwise — use that in-conversation context as the current ticket and skip the tracker query below. A session without that context falls through to the cases below unchanged.
+**Case A0 — same-session setup context (check this first):** if THIS session already ran a formal `/tld-setup` whose output carries the active ticket (ID, AC, Files to Create/Modify) and nothing since indicates the ticket changed — `/tld-skip` has not run, no other ticket was set up or landed since, and the user has not said otherwise — use that in-conversation context as the current ticket and skip the tracker query below. A session without that context falls through to the cases below unchanged.
 
 Resolve "me" via the tracker's current-user call, then query the configured project for issues that are In Progress AND assigned to me (see docs/JIRA.md for Jira, docs/ADAPTERS.md for Linear).
 
@@ -56,7 +54,7 @@ NPC exists for campaigns with no test signal — it must not land untested commi
 
 If the resolved command is **runnable** — not blank, not the literal `skip` (case-insensitive), and not an `echo`-style SKIP placeholder (a command that merely prints "SKIP…" instead of running anything) — STOP and output:
 
-"This campaign has a runnable test command ({command}). NPC skips testing — use /tld-run-test, /tld-partial-auto, or a no-tests-labeled ticket via /tld-full-auto instead."
+"This campaign has a runnable test command ({command}). NPC skips testing — use /tld-run-test, or a no-tests-labeled ticket via /tld-full-auto instead."
 
 There is no override keyword. Campaigns whose commands are blank, the literal `skip`, or echo-SKIP placeholders behave exactly as before — the guard passes silently and the flow continues.
 
@@ -72,9 +70,9 @@ Pause and tell the user:
 
 > Build complete. The diff is uncommitted — review it now (`git diff`, browser preview, your eyes) before I commit and close the ticket out.
 >
-> Type `approve`, `commit`, `lgtm`, `looks good`, `ship it`, `go`, `proceed`, or `1` to commit and run /tld-next. Anything else stops here so you can amend the working tree manually.
+> Type `approve`, `commit`, `lgtm`, `looks good`, `ship it`, `go`, `proceed`, or `1` to commit and close the ticket out. Anything else stops here so you can amend the working tree manually.
 
-Wait for an approval keyword (see `STANDARDS.md § Approval keyword set` for the canonical list — `approve`, `commit`, `lgtm`, `looks good`, `ship it`, `go`, `proceed`, or the bare `1`). Silence is not approval. Questions are not approval. If the user asks for changes, abort the npc flow — they edit the working tree manually, then run `/tld-commit` + `/tld-next` (or `/npc-full` again, depending on what they did) themselves.
+Wait for an approval keyword (see `STANDARDS.md § Approval keyword set` for the canonical list — `approve`, `commit`, `lgtm`, `looks good`, `ship it`, `go`, `proceed`, or the bare `1`). Silence is not approval. Questions are not approval. If the user asks for changes, abort the npc flow — they edit the working tree manually, then run `/tld-commit` themselves.
 
 ### 4. Stage and commit
 
@@ -82,13 +80,9 @@ After approval, stage only the files modified by `/tld-build` (do NOT use `git a
 
 Show the user the commit short SHA and subject before continuing.
 
-### 5. Invoke /tld-next
+### 5. Close the ticket out
 
-Immediately after the commit, run `/tld-next`. It moves the ticket to the project's pre-merge status (not Done — a commit is not a merge; see [docs/DONE_MEANS_MERGED.md](../docs/DONE_MEANS_MERGED.md)), resolves what's next from the milestone's tracker-defined ticket order (Linear `## Order` or Jira rank — `/tld-next` handles both paths), and surfaces either the next ticket or a milestone-gate command.
-
-### 6. Surface the next setup command
-
-`/tld-next` already prints the next command. Echo it back at the bottom of your output along with a one-line reminder to run `/clear` before the next setup so the new ticket starts on a fresh context.
+Immediately after the commit, do `/tld-commit` step 7 for this ticket: move it to the project's pre-merge status (not Done — a commit is not a merge; see [docs/DONE_MEANS_MERGED.md](../docs/DONE_MEANS_MERGED.md)) and resolve what's next from the milestone's ticket order, either the next ticket or the milestone gate.
 
 ### Numbered shortcut recognition
 
@@ -106,7 +100,7 @@ When you present the "What's next?" options at the end of your output, the user 
 Run `/clear` then paste the command above to start the next ticket.
 ```
 
-**Never emit the literal text `{milestoneId}` or `{next-id}` to the user** — substitute the actual values BEFORE rendering. If `/tld-next` could not capture the milestone id, fall back to a no-arg `/tld-gate` and warn the user explicitly.
+**Never emit the literal text `{milestoneId}` or `{next-id}` to the user** — substitute the actual values BEFORE rendering. If the milestone id could not be captured, fall back to a no-arg `/tld-gate` and warn the user explicitly.
 
 ---
 
@@ -115,12 +109,9 @@ Run `/clear` then paste the command above to start the next ticket.
 > **1.** Start next ticket with clean context (Recommended)
 >    Best for: standard flow — `/clear`, then run the `/tld-setup {next-id}` command shown above (or `/tld-gate {milestoneId}` if the milestone just completed)
 
-> **2.** /npc-full — same loop without the QA pause
->    Best for: confident in the next build, want to skip the diff-review stop
+> **2.** /tld-pr — open a PR for the work so far
+>    Best for: a standalone ticket, or the last ticket of its Story
 
-> **3.** /tld-dashboard — review milestone progress first
->    Best for: want a bird's-eye view before continuing
-
-Type **1**, **2**, or **3** to proceed.
+Type **1** or **2** to proceed.
 
 **HARD STOP: After outputting the above, you are DONE. Do NOT invoke /tld-setup or any other skill. Wait for the user to pick an option or type a command.**

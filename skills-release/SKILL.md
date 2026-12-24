@@ -1,15 +1,18 @@
 ---
-name: tld-release
+name: skills-release
 description: |
   Cut a tagged release of the tld-skills plugin by wrapping RELEASING.md (bump CHANGELOG, PR the
   bump, merge, `gh release create`) into one guided flow with a stop at each destructive step. Use
-  when the user says "tld-release", "cut a release", "ship a release", "publish a version". Optional
-  argument: patch, minor, major or a version. Refuses on a dirty tree or off the default branch.
+  when the user says "skills-release", "release the skills", "publish the skills plugin". Not for a
+  product release: that follows the product repo's own release doc. Optional argument: patch, minor,
+  major or a version. Refuses on a dirty tree or off the default branch.
 ---
 
-# TLD Release
+# Skills Release
 
 You are cutting a new tagged release of the `tld-skills` plugin. This wraps the manual procedure in [RELEASING.md](../RELEASING.md) into one guided flow with stops at every destructive moment: CHANGELOG diff, branch + PR, release publish. After publish, you watch the marketplace auto-bump workflow (the action that runs in `Jbrawner/claude-skills` and updates `marketplace.json` so `/plugin update tld@claude-skills` users get the new version) and report whether it succeeded.
+
+**This repo only.** When the current repo is not the tld-skills repo (`git remote get-url origin` does not name `tld-skills`), stop and say so: a product's release follows that repo's own release doc.
 
 This is a local-git + `gh` (the GitHub CLI) skill. It does not touch Linear, does not read `.tld/campaign.md`, and writes only to this repo plus GitHub Releases.
 
@@ -36,7 +39,7 @@ a. **Working tree is clean.** `git status --porcelain` must be empty. If not:
 
 {git status --porcelain output}
 
-Commit, stash, or discard before running /tld-release. This skill never silently drops work.
+Commit, stash, or discard before running /skills-release. This skill never silently drops work.
 ```
 
 b. **On the default branch.** `git rev-parse --abbrev-ref HEAD` must equal `main` (or `master` if the repo has no `main`). If not, do not refuse outright — step 1a already guaranteed the working tree is clean, so a branch switch is safe (no work to lose). Instead, call `AskUserQuestion` with two options:
@@ -58,7 +61,7 @@ Mark "Switch and continue" as the recommended option (it is the right call after
 Currently on: {branch}
 Default branch: {main}
 
-Releases must be cut from {main}. Switch with `git checkout {main}` and re-run /tld-release.
+Releases must be cut from {main}. Switch with `git checkout {main}` and re-run /skills-release.
 ```
 
 c. **`gh` is authenticated.** Run `gh auth status`. On non-zero exit:
@@ -66,7 +69,7 @@ c. **`gh` is authenticated.** Run `gh auth status`. On non-zero exit:
 ```
 🛑 `gh` is not authenticated — required for opening the release PR and creating the GitHub Release.
 
-Run `gh auth login` and re-run /tld-release.
+Run `gh auth login` and re-run /skills-release.
 ```
 
 d. **Local main is up to date.** Run `git pull --ff-only`. If it fails (diverged), report the git error verbatim and stop. Do not force or rebase.
@@ -99,7 +102,7 @@ Three paths:
 - If `[Unreleased]` is empty under all four headers → stop:
   ```
   🛑 [Unreleased] section in CHANGELOG.md is empty — nothing to release.
-  Add entries under ### Added / ### Changed / ### Fixed first, then re-run /tld-release.
+  Add entries under ### Added / ### Changed / ### Fixed first, then re-run /skills-release.
   ```
 
 Then call `AskUserQuestion` with three options (`patch`, `minor`, `major`) ordered with the suggested option first and labeled `(Suggested)`. The "Other" fallback accepts an explicit `vX.Y.Z` string.
@@ -211,7 +214,7 @@ bash scripts/build-plugin.sh
 tar -czf dist/tld-plugin-{new-version}.tar.gz -C dist tld-plugin
 ```
 
-If the script fails, report the error and stop. The release branch is merged but no GitHub Release exists yet — re-run `/tld-release` to retry the publish step, or publish by hand per [RELEASING.md](../RELEASING.md).
+If the script fails, report the error and stop. The release branch is merged but no GitHub Release exists yet — re-run `/skills-release` to retry the publish step, or publish by hand per [RELEASING.md](../RELEASING.md).
 
 ### 10. Publish the release
 
@@ -283,13 +286,10 @@ When you present the "What's next?" options at the end of your output, the user 
 > **1.** /tld-recenter — cut a new branch off main to start the next thing
 >    Best for: standard flow — release is out, time to move on
 
-> **2.** /tld-dashboard — see project status before picking next work
->    Best for: orient before starting a new ticket
-
-> **3.** Nothing — leave it here
+> **2.** Nothing — leave it here
 >    Best for: the release was the goal; come back later
 
-Type **1**, **2**, or **3** to proceed.
+Type **1** or **2** to proceed.
 
 **HARD STOP: After outputting the above, you are DONE. Do NOT invoke any other skill. Wait for the user to pick an option or type a command.**
 
@@ -299,6 +299,6 @@ Type **1**, **2**, or **3** to proceed.
 
 **Version-link footer is missing or out of order:** add the new entry at the very bottom and report it (don't try to re-sort the whole footer).
 
-**`gh release create` fails after PR merged:** the bump is in main but no Release exists. Surface the gh error verbatim. Recovery: run `gh release create {new-version} --target main --title "..." --notes "..."` manually — re-running `/tld-release` will refuse because [Unreleased] is now empty.
+**`gh release create` fails after PR merged:** the bump is in main but no Release exists. Surface the gh error verbatim. Recovery: run `gh release create {new-version} --target main --title "..." --notes "..."` manually — re-running `/skills-release` will refuse because [Unreleased] is now empty.
 
 **Marketplace workflow PAT expired:** the workflow will fail. Per [RELEASING.md § PAT rotation](../RELEASING.md#pat-rotation), the user needs to rotate `MARKETPLACE_PAT`. Surface this as the recovery hint in step 11.

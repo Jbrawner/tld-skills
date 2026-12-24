@@ -42,13 +42,13 @@ If the user picks `Jira`, print this note before moving on:
 
 If the user picks `GitHub Issues` or a free-text `Other` value (anything other than `Linear` or `Jira`), immediately print this advisory before moving on:
 
-> **Heads up:** Only Jira and Linear are wired end to end. Other trackers (GitHub Issues, anything else) are accepted in the schema but **unimplemented** — the TLD pipeline resolves tracker calls for Linear (docs/ADAPTERS.md) and Jira (docs/JIRA.md) only, and will need adapter work for anything else (manual ticket-status flips, hand-rolled label workflow, etc.). It's still worth the try if you're already invested in another tracker — most of the framework's value (hard-stop discipline, drift checks, side-quest isolation, the campaign file itself) works regardless of where tickets live. See LIMITATIONS.md and docs/ADAPTERS.md for the full surface a future adapter would need to cover.
+> **Heads up:** Only Jira and Linear are wired end to end. Other trackers (GitHub Issues, anything else) are accepted in the schema but **unimplemented** — the TLD pipeline resolves tracker calls for Linear (docs/ADAPTERS.md) and Jira (docs/JIRA.md) only, and will need adapter work for anything else (manual ticket-status flips, hand-rolled label workflow, etc.). It's still worth the try if you're already invested in another tracker — most of the framework's value (hard-stop discipline, drift checks, the campaign file itself) works regardless of where tickets live. See LIMITATIONS.md and docs/ADAPTERS.md for the full surface a future adapter would need to cover.
 
 **Project name** — free text, non-empty (re-ask if empty). In the prompt, explain that this is both the display name AND the identifier the framework will use to look the project up in the chosen tracker. Examples: for Linear it's the Linear project name (e.g. "Adventure Skills"); for Jira it's the display project name (the Jira project key is taken from the Ticket prefix field below, e.g. prefix "PROJ" for tickets like "PROJ-123"); for GitHub Issues it would be the `owner/repo` slug.
 
 **Team** — free text. Label the prompt "Linear team" when tracker=Linear, "Jira project" when tracker=Jira, otherwise "Team / workspace". Blank is technically allowed, but if the user leaves it blank print this warning before moving on:
 
-> ⚠️ **Heads up:** Leaving Team blank will fail `/campaign-validate` (which requires a non-empty Team) and Linear team-existence checks in `/campaign-test`. Recommend filling it in now to avoid an error in the next setup steps.
+> ⚠️ **Heads up:** The TLD skills stop on a campaign with a blank Team. Recommend filling it in now to avoid an error at the first `/tld-setup`.
 
 **Ticket prefix** — free text, non-empty (re-ask if empty). Hint: "The string before the dash in ticket IDs, e.g. `ABC` for tickets like `ABC-199`."
 
@@ -77,33 +77,30 @@ AskUserQuestion for each; all blank-allowed:
 - **Pattern** — non-empty (re-ask if empty). Hint: substitute the user's actual prefix into a sample like `feat/({PREFIX}-XXX): title`, so if they entered `2ND` as the prefix, the hint reads `feat/(2ND-XXX): title`.
 - **Co-author** — blank-allowed. Example: `Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`.
 
-### 5b. Optional v0.2 sections (Pipelines, Allowed statuses)
+### 5b. Optional section (Allowed statuses)
 
-These two sections are **optional**. Omitting them is the default and yields today's fixed flow — the
-written file is byte-identical to a v0.1 scaffold. Only scaffold them if the user asks. Canonical shapes:
-docs/CAMPAIGN_SCHEMA.md.
+This section is **optional**. Omitting it is the default and yields the built-in statuses. Only scaffold it if
+the user asks. Canonical shape: docs/CAMPAIGN_SCHEMA.md.
 
-Use AskUserQuestion: "Scaffold the optional v0.2 pipeline/status config? (Default: no — use the built-in
-standard flow.)" with options:
+Use AskUserQuestion: "Scaffold the optional status list? (Default: no — use the built-in statuses.)" with options:
 
 - **No, use defaults (Recommended)** — write only the four required sections. This is the common case.
-- **Yes, scaffold `## Pipelines`** — include a starter Pipelines block (the built-in leaf `default` pipeline, commented as editable).
 - **Yes, scaffold `## Allowed statuses`** — include the default status list (`In Progress`, `In PR`, `In Release`, `Done`).
 
-The user may pick both "Yes" options. Record which sections to append; step 7 writes them after the four
-required sections. If the user takes the default, append nothing.
+Record the answer; step 7 writes the section after the four required ones. If the user takes the default,
+append nothing.
 
 ### 6. Bootstrap workspace labels
 
-**If tracker = Jira:** skip label creation. Jira labels are free-text and exist implicitly the moment they are first applied to an issue — there is no label registry to bootstrap and no `create_issue_label` equivalent (see docs/JIRA.md). The nine label *names* below are still what the pipeline applies; they just need no setup. Note the skip in the output.
+**If tracker = Jira:** skip label creation. Jira labels are free-text and exist implicitly the moment they are first applied to an issue — there is no label registry to bootstrap and no `create_issue_label` equivalent (see docs/JIRA.md). The seven label *names* below are still what the pipeline applies; they just need no setup. Note the skip in the output.
 
 **If tracker is any other non-Linear value:** skip this step entirely. Remember the tracker so you can note the skip in the output.
 
-If tracker = Linear, the TLD framework needs nine workspace-level labels. They may already exist from a previous `/campaign-init` run; this step is idempotent.
+If tracker = Linear, the TLD framework needs seven workspace-level labels. They may already exist from a previous `/campaign-init` run; this step is idempotent.
 
 Call `list_issue_labels` with no team filter to get workspace labels. Build the set of existing label names (case-sensitive).
 
-For each of the nine required labels below that is NOT in the existing set, call `create_issue_label` with the exact name, color, and description:
+For each of the seven required labels below that is NOT in the existing set, call `create_issue_label` with the exact name, color, and description:
 
 | Name | Color | Description |
 |---|---|---|
@@ -113,13 +110,11 @@ For each of the nine required labels below that is NOT in the existing set, call
 | `effort:low` | `#26B87A` | Recommended reasoning effort: low. Mechanical edits, grep-replace, short additions. |
 | `effort:medium` | `#F2994A` | Recommended reasoning effort: medium. Normal skill authoring, structured writing. |
 | `effort:high` | `#EB5757` | Recommended reasoning effort: high. Architectural design, pattern-setting work, contracts. |
-| `side-quest` | `#14B8A6` | Small polish or quick-fix work handled via `/tld-side-quest` outside the main TLD flow. |
 | `no-tests` | `#6B7280` | Ticket has no automatable test harness. `/tld-full-auto` skips the RED phase and verifies as a regression gate instead; `/tld-setup` recommends `/tld-build`. `build-only` is accepted as a synonym by every skill that reads this label, but `no-tests` is the one the bootstrap creates. |
-| `auto-land` | `#0EA5E9` | Ticket is opted in to `/tld-autoland` — small, low-risk work allowed to merge into the default branch unattended once CI is green. This label is the ONLY door into that flow; without it autoland skips the ticket. Never apply it to migration, auth, RLS, secrets, seed, billing, or CI-config work — autoland refuses those surfaces regardless of the label. |
 
 Track how many you created vs. how many already existed. You'll report the counts in step 8.
 
-If a `create_issue_label` call fails partway through the nine, keep going for the rest — the step is additive and rerunning `/campaign-init` (or re-running this step manually) will complete the missing ones.
+If a `create_issue_label` call fails partway through the seven, keep going for the rest — the step is additive and rerunning `/campaign-init` (or re-running this step manually) will complete the missing ones.
 
 ### 7. Write the file
 
@@ -155,24 +150,9 @@ Write `{cwd}/.tld/campaign.md` with this exact content. Substitute each `{field}
 - Co-author: {Co-author}
 ```
 
-**Then append any optional v0.2 sections the user opted into in step 5b**, after `## Commit format`, using the exact shapes in docs/CAMPAIGN_SCHEMA.md:
+**Then append the optional section if the user opted into it in step 5b**, after `## Commit format`, using the exact shape in docs/CAMPAIGN_SCHEMA.md:
 
 ```markdown
-## Pipelines
-
-```yaml
-pipelines:
-  default:
-    - skill: tld-setup
-    - skill: tld-write-tests
-    - skill: tld-build
-    - skill: tld-audit
-    - skill: tld-run-test
-    - skill: tld-commit
-    - skill: tld-writeup
-    - skill: tld-next
-```
-
 ## Allowed statuses
 - In Progress
 - In PR
@@ -180,7 +160,7 @@ pipelines:
 - Done
 ```
 
-The allowed section headings are exactly the six in the v0.2 schema: `Project`, `Test Commands`, `Stack`, `Commit format`, `Pipelines`, `Allowed statuses`. Do NOT add a `## Milestones` section, an `## Active` section, or any other section outside that set — the tracker is the source of truth for milestone structure and ticket order. If the user did not opt into the optional sections in step 5b, write only the four required sections (byte-identical to the v0.1 scaffold).
+The allowed section headings are exactly the five in the schema: `Project`, `Test Commands`, `Stack`, `Commit format`, `Allowed statuses`. Do NOT add a `## Milestones` section, an `## Active` section, or any other section outside that set — the tracker is the source of truth for milestone structure and ticket order. If the user did not opt into the optional section in step 5b, write only the four required sections (byte-identical to the v0.1 scaffold).
 
 **Ensure `.tld/` is gitignored.** The campaign file is per-repo local config and should never be committed. After writing it, update the repo's ignore list:
 
@@ -221,7 +201,7 @@ When you present the "What's next?" options at the end of your output, the user 
 Pick the recommendation based on what the user has told you during the flow:
 
 - If the user indicated they already have milestones + tickets in the tracker (e.g., mentioned an existing project, said "I just need to set up the file"), mark `/tld-setup` as **(Recommended)**.
-- Otherwise, mark `/campaign-plan` as **(Recommended)** — starting from scratch needs structure first.
+- Otherwise, mark `/tld-ticket` as **(Recommended)** — starting from scratch needs tickets first.
 
 Never mark more than one option as Recommended.
 
@@ -229,18 +209,15 @@ Never mark more than one option as Recommended.
 
 **What's next?**
 
-> **1.** /campaign-plan — plan out milestones and tickets from scratch in the tracker
->    Best for: no structure exists yet; you're setting up a new project end to end
+> **1.** /tld-ticket — write the first tickets
+>    Best for: nothing in the tracker yet; create the milestone there first (Jira: a Story), then one ticket at a time
 
-> **2.** /milestone-create — add a single milestone with its tickets
->    Best for: you already have some structure and just need to add one more milestone
-
-> **3.** /tld-setup — jump into the first ticket
+> **2.** /tld-setup — jump into the first ticket
 >    Best for: the tracker already has milestones + tickets ready to work
 
-> **4.** /campaign-portless — give this repo a stable `<name>.localhost:1355` URL for its dev server
+> **3.** /campaign-portless — give this repo a stable `<name>.localhost:1355` URL for its dev server
 >    Best for: finish local-dev setup so port collisions and worktree-URL confusion don't bite later
 
-Type **1**, **2**, **3**, or **4** to proceed.
+Type **1**, **2**, or **3** to proceed.
 
 **HARD STOP: After outputting the above, you are DONE. Do NOT invoke any other skill. Wait for the user to pick an option or type a command.**

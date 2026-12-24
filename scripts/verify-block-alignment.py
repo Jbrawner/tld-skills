@@ -33,7 +33,7 @@ STANDARDS = REPO_ROOT / "STANDARDS.md"
 BLOCKS: list[tuple[str, str]] = [
     ("Numbered shortcut recognition", "### Numbered shortcut recognition"),
     ("Milestone completion check", "### Milestone completion check"),
-    ("Recommendation hint", "**Default:** mark `/tld-partial-auto` as Recommended."),
+    ("Recommendation hint", "**Default:** mark `/tld-full-auto` as Recommended."),
     ("Manual-QA classification (setup-time)", "Manual-QA classification (setup-time)"),
     ("Manual-QA classification (verify-time)", "Manual-QA classification (verify-time)"),
     ("Approval keyword set", "### Approval keyword set"),
@@ -46,16 +46,8 @@ BLOCKS: list[tuple[str, str]] = [
         "Do not invent an adapter.",
     ),
     (
-        "Resolve next ticket (discovery)",
-        "Auto-discover by walking milestones:",
-    ),
-    (
         "Require current ticket (strict)",
         "No In-Progress ticket found. Run /tld-setup to pick one up.\"",
-    ),
-    (
-        "Require current ticket (strict, cancel variant)",
-        "Run /tld-setup to pick one up, or pass a specific ticket ID to cancel.",
     ),
     (
         "Local DB safety check",
@@ -64,10 +56,6 @@ BLOCKS: list[tuple[str, str]] = [
     (
         "Flow selection (TLD vs NPC)",
         "**Classify the ticket as TLD or NPC before rendering the options block.**",
-    ),
-    (
-        "Author Order block",
-        "reader-side Order-section parser handles both forms",
     ),
     (
         "Required workspace labels",
@@ -222,12 +210,7 @@ def main() -> int:
 
     print("Canonical block alignment verification")
     print("=" * 50)
-    print(
-        f"  ({len(skill_files)} SKILL.md files scanned. "
-        "tld-next is the legitimate exception for 'Numbered shortcut "
-        "recognition' — it uses its own per-option block by design "
-        "per STANDARDS.md, so a count of N-1 is expected.)"
-    )
+    print(f"  ({len(skill_files)} SKILL.md files scanned.)")
     print()
     for line in summary:
         print(line)

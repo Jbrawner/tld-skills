@@ -19,7 +19,7 @@ You are running a security and architecture review of the current ticket's chang
 
 - After `/tld-build`, before `/tld-run-test` (recommended spot in the flow)
 - Anytime the user wants a sanity check on their changes
-- After a side quest that touched auth, data, or API code
+- After work outside the pipeline that touched auth, data, or API code
 - When a ticket involves new tables, endpoints, or user-facing features
 
 ## Process
@@ -172,7 +172,7 @@ No issues found. The changes look clean from a security and architecture perspec
 
 ### 3.5 Record the non-blocker findings comment
 
-The findings above are also recorded to the tracker as one standardized, machine-aggregatable comment, so the Story closeout (`tld-story-review`) can count and list open findings across every child. **This still modifies no code — it posts a tracker comment only.**
+The findings above are also recorded to the tracker as one standardized, machine-aggregatable comment, so whoever closes out the Story can count and list open findings across every child. **This still modifies no code — it posts a tracker comment only.**
 
 **When this runs:** whenever the audit produced one or more **low or medium** findings and a current ticket is resolved (from §1). HIGH findings are blockers, not non-blockers — they are surfaced by the hard-stop options below and are **not** written to this comment. If there are no low/medium findings, skip this step (post nothing).
 
@@ -211,11 +211,11 @@ Summary: <N> findings · <O> open · <R> resolved
 | a2 | low | resolved | `functions/bar/index.ts` | Narrowed SELECT * to needed columns |
 ````
 
-- The **marker** is the first line, `# <TICKET-KEY> audit findings — non-blockers`. It is how the comment is found for idempotent update and how `tld-story-review` locates it per child. Do not alter it.
+- The **marker** is the first line, `# <TICKET-KEY> audit findings — non-blockers`. It is how the comment is found for idempotent update and how a reader locates it per child. Do not alter it.
 - `<N>` is the total row count, `<O>` the count with `status: open`, `<R>` the count with `status: resolved`. These are the numbers the completion write-up's Audit line (`recorded: N   Open: N   Resolved: N`) and the Story rollup read.
 - One row per finding, sorted `open` before `resolved`, then by `id`.
 
-**Parsing contract for `tld-story-review` (DROSS-24).** A reader aggregates a child's non-blockers by: (1) finding the comment whose first line is the marker; (2) reading the `Summary:` line for the Open/Resolved counts; (3) optionally parsing the table rows for per-finding detail. The marker line and the `Summary:` line are the stable contract; treat the table as detail.
+**Parsing contract (DROSS-24).** A reader aggregates a child's non-blockers by: (1) finding the comment whose first line is the marker; (2) reading the `Summary:` line for the Open/Resolved counts; (3) optionally parsing the table rows for per-finding detail. The marker line and the `Summary:` line are the stable contract; treat the table as detail.
 
 > **Template location.** This shape is carried inline here for now. Phase 4 extracts the standardized templates to a shared `share/templates/` file both agents read (in workflow-tools); when the shared audit-findings template lands, switch to reading it so the Codex and Claude copies cannot drift.
 
@@ -247,7 +247,7 @@ When you present the "What's next?" options at the end of your output, the user 
 > **2.** /tld-run-test — skip audit fixes, proceed to verify
 >    Best for: you disagree with the audit (not recommended)
 
-> **3.** /tld-side-quest — address findings in a separate ticket
+> **3.** /tld-ticket — file the findings as their own ticket
 >    Best for: findings are out of scope for this ticket
 
 Type **1**, **2**, or **3** to proceed.
@@ -261,7 +261,7 @@ Type **1**, **2**, or **3** to proceed.
 > **1.** Fix the MEDIUM findings above, then re-run /tld-audit (Recommended)
 >    Best for: standard flow — medium findings deserve a closer look before shipping
 
-> **2.** /tld-side-quest — address findings in a separate ticket
+> **2.** /tld-ticket — file the findings as their own ticket
 >    Best for: findings are real but out of scope for this ticket
 
 > **3.** Acknowledge and proceed to /tld-run-test
@@ -278,7 +278,7 @@ Type **1**, **2**, or **3** to proceed.
 > **1.** /tld-run-test — verify, manual QA, and commit
 >    Best for: everything looks clean, ready to verify
 
-> **2.** /tld-side-quest — handle a low-severity fix first
+> **2.** Fix a low-severity finding first, then re-run /tld-audit
 >    Best for: low-severity findings worth fixing inline
 
 Type **1** or **2** to proceed.

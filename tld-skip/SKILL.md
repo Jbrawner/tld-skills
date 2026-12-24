@@ -14,8 +14,8 @@ You are stepping away from the current ticket without completing it. Your job is
 ## When to use this vs other skills
 
 - **`/tld-skip`** — the ticket is fine, you just don't want to work it right now (order is wrong for today, practical blocker not modeled in Linear, waiting on something). Reverts In Progress → Todo. Stays in Order.
-- **`/tld-next`** — the ticket is Done (tests pass, manual QA approved, commit landed). Advances to the next ticket.
-- **`/tld-side-quest`** — you noticed a small polish task you want to handle in an isolated worktree before continuing. Does not change the current ticket's status.
+- **`/tld-commit`** — the work is finished. Choose "commit and progress" to move the ticket to the pre-merge status and advance.
+- **`/tld-ticket`** — you noticed something else that needs doing. Files it and leaves the current ticket's status alone.
 - **Canceling a ticket in Linear** — the ticket should not be worked at all. That's a Linear action, not a skill.
 
 ## Process
@@ -43,7 +43,7 @@ This skill's ticket and milestone operations are written using neutral adapter n
 
 ### 2. Find the current In-Progress ticket
 
-**Case A0 — same-session setup context (check this first):** if THIS session already ran a formal `/tld-setup` whose output carries the active ticket (ID, AC, Files to Create/Modify) and nothing since indicates the ticket changed — no `/tld-next`, `/tld-skip`, or `/tld-cancel` has run, and the user has not said otherwise — use that in-conversation context as the current ticket and skip the tracker query below. A session without that context falls through to the cases below unchanged.
+**Case A0 — same-session setup context (check this first):** if THIS session already ran a formal `/tld-setup` whose output carries the active ticket (ID, AC, Files to Create/Modify) and nothing since indicates the ticket changed — `/tld-skip` has not run, no other ticket was set up or landed since, and the user has not said otherwise — use that in-conversation context as the current ticket and skip the tracker query below. A session without that context falls through to the cases below unchanged.
 
 Resolve "me" via the tracker's current-user call, then query the configured project for issues that are In Progress AND assigned to me (see docs/JIRA.md for Jira, docs/ADAPTERS.md for Linear).
 
@@ -93,7 +93,7 @@ Never write to `.tld/campaign.md` at any point — this skill does not touch the
 **If no Todo ticket remains after the skipped one in this milestone's Order:** set `next_action` = `/tld-gate {milestoneId}` — substitute the skipped ticket's `projectMilestone.id` so `/tld-gate` runs against the correct milestone (its no-arg fallback can pick the wrong one in Linear histories with re-opened tickets or parallel work). **Never emit the literal text `{milestoneId}` to the user** — substitute the actual id BEFORE rendering. If you cannot capture the id, fall back to a no-arg `/tld-gate` and warn the user explicitly. Note the milestone name — every ticket after the skipped one is already resolved.
 
 **Edge — malformed or missing Order:** Stop and output:
-  "Milestone '{name}' has a malformed or missing `## Order` section. Run /milestone-sync to repair it. Ticket {ID} was reverted to {skip-target} successfully."
+  "Milestone '{name}' has a malformed or missing `## Order` section. Fix it by hand: one numbered line per ticket. Ticket {ID} was reverted to {skip-target} successfully."
 The status transition has already happened; the user can resume manually.
 
 ### Numbered shortcut recognition
@@ -125,13 +125,10 @@ Report:
 /tld-setup {next-ticket-ID}
 ```
 
-> **2.** /tld-dashboard — review progress first
->    Best for: want to see where things stand before deciding
+> **2.** /tld-ticket — file something you noticed before moving on
+>    Best for: polish that needs its own ticket
 
-> **3.** /tld-side-quest — handle a quick fix before moving on
->    Best for: noticed polish to handle before the next ticket
-
-Type **2** or **3** to invoke those options. For option 1, run `/clear` then paste the command above.
+Type **2** to invoke that option. For option 1, run `/clear` then paste the command above.
 
 **HARD STOP: After outputting the above, you are DONE. Do NOT invoke `/tld-setup` or any other skill. Wait for the user to pick an option or type a command.**
 
@@ -149,12 +146,9 @@ Type **2** or **3** to invoke those options. For option 1, run `/clear` then pas
 /tld-gate {milestoneId}
 ```
 
-> **2.** /tld-dashboard — review progress first
->    Best for: want to see milestone status before gating
+> **2.** /tld-ticket — file something you noticed before the gate
+>    Best for: polish that needs its own ticket
 
-> **3.** /tld-side-quest — handle a quick fix before the gate
->    Best for: noticed polish to handle before validation
-
-Type **2** or **3** to invoke those options. For option 1, run `/clear` then paste the command above.
+Type **2** to invoke that option. For option 1, run `/clear` then paste the command above.
 
 **HARD STOP: After outputting the above, you are DONE. Do NOT invoke `/tld-gate` or any other skill. Wait for the user to pick an option or type a command.**

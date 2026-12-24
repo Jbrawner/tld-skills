@@ -35,7 +35,7 @@ This skill's ticket and milestone operations are written using neutral adapter n
 
 ### 1a. Resolve current ticket
 
-**Case A0 — same-session setup context (check this first):** if THIS session already ran a formal `/tld-setup` whose output carries the active ticket (ID, AC, Files to Create/Modify) and nothing since indicates the ticket changed — no `/tld-next`, `/tld-skip`, or `/tld-cancel` has run, and the user has not said otherwise — use that in-conversation context as the current ticket and skip the tracker query below. A session without that context falls through to the cases below unchanged.
+**Case A0 — same-session setup context (check this first):** if THIS session already ran a formal `/tld-setup` whose output carries the active ticket (ID, AC, Files to Create/Modify) and nothing since indicates the ticket changed — `/tld-skip` has not run, no other ticket was set up or landed since, and the user has not said otherwise — use that in-conversation context as the current ticket and skip the tracker query below. A session without that context falls through to the cases below unchanged.
 
 Resolve "me" via the tracker's current-user call, then query the configured project for issues that are In Progress AND assigned to me (see docs/JIRA.md for Jira, docs/ADAPTERS.md for Linear).
 
@@ -197,7 +197,7 @@ Generate a manual QA checklist based on the ticket's acceptance criteria and the
 Guidelines:
 - **Be concrete.** Give exact URLs, curl commands, or UI paths.
 - **Only include tests that need manual verification.** Skip things fully covered by automated tests. Focus on what a human eye catches better: data shape, integration, UI rendering.
-- **If purely backend logic with no user-facing surface** and automated tests fully cover the AC, say so: "All AC items are covered by automated tests. No manual QA needed." Then still present the standard numbered "What's next?" block so the user can approve, detour to a side quest, or flag an issue.
+- **If purely backend logic with no user-facing surface** and automated tests fully cover the AC, say so: "All AC items are covered by automated tests. No manual QA needed." Then still present the standard numbered "What's next?" block so the user can approve, file something they noticed, or flag an issue.
 - **Scale to the ticket.** Don't pad.
 
 Then present the options:
@@ -211,8 +211,8 @@ Then present the options:
 > **1.** Approve — commit the changes
 >    Best for: manual QA passed, ready to commit
 
-> **2.** /tld-side-quest — quick fix before committing
->    Best for: manual QA revealed polish needed (run /tld-commit after to resume)
+> **2.** /tld-ticket — file something you noticed, then come back to this gate
+>    Best for: manual QA turned up work that is not this ticket's
 
 > **3.** Describe what failed — I'll fix it
 >    Best for: manual QA caught a real issue
@@ -228,7 +228,7 @@ Type **1**, **2**, or **3** to proceed.
 > **1.** Approve — close the ticket out
 >    Best for: manual QA passed, ready to move on (moves the ticket to the pre-merge status, not Done — see docs/DONE_MEANS_MERGED.md)
 
-> **2.** /tld-side-quest — handle a quick fix first
+> **2.** /tld-ticket — file something you noticed, then come back to this gate
 >    Best for: manual QA revealed polish needed elsewhere
 
 > **3.** Describe what failed — I'll help investigate
@@ -241,7 +241,7 @@ Type **1**, **2**, or **3** to proceed.
 **HARD STOP.** Do NOT commit or write any tracker status until the user explicitly approves. Wait for one of:
 - Any canonical approval keyword: "approve", "commit", "lgtm", "looks good", "ship it", "go", "proceed", or "1" (see STANDARDS.md § Approval keyword set) → proceed to step 5
 - User describes a problem → report which files likely need fixing, suggest `/tld-align` or manual fix, then re-run `/tld-run-test`
-- "2" or "side quest" → invoke `/tld-side-quest`, come back to commit after
+- "2" → invoke `/tld-ticket`, then come back to this gate
 
 **Do NOT interpret silence, partial responses, or questions as approval.**
 
@@ -257,7 +257,13 @@ Read the `Changelog path` from `.tld/campaign.md`'s Stack section. If the value 
 2. Commit using the `Pattern` from `.tld/campaign.md`'s Commit format section, substituting the ticket ID and title (append ` — TLD verified`). If the campaign's `Co-author` field is non-empty, include that line in the commit trailer; if blank, omit it.
 3. Verify the commit succeeded
 
-**For manual-QA tickets**, there is nothing to commit. Skip directly to the output step.
+**For manual-QA tickets**, there is nothing to commit. Go straight to step 5a.
+
+### 5a. Close the ticket out
+
+Do `/tld-commit` step 7 for this ticket: move it to the pre-merge status, never a done-category one, and work out what comes next from the milestone's order. The user's approval at the gate covers this status change.
+
+**One exception:** a ticket that produced **no code at all**, a manual-QA walkthrough whose realized diff is empty, has nothing to merge. Set it to Done and say in the output that it was marked Done directly because there were no code changes. Judge this from the diff, never from the ticket's label: a "manual-QA" ticket that touched a file is a code ticket.
 
 ### 6. Output
 
@@ -274,9 +280,9 @@ Before presenting options, check if this was the last ticket in its milestone:
 1. Read the current ticket and note its milestone (the tracker's current-ticket + milestone lookup — see docs/ADAPTERS.md for Linear, docs/JIRA.md for Jira)
 2. Read that milestone's ordered ticket list (Jira: the milestone Story's child tickets by rank; Linear: the `## Order` section of the milestone description)
 3. Look up each ticket's status
-4. Treat the ticket just committed as work-complete (it's about to be moved to the pre-merge status by /tld-next — see docs/DONE_MEANS_MERGED.md; a commit is not a merge, so it is not about to be marked Done)
-5. If every ticket in the milestone is work-complete (Done, Canceled, or the pre-merge status), append the 4th option below. Otherwise present only the first 3.
-6. When appending option 4, substitute the milestone's actual `id` into the `{milestoneId}` placeholder BEFORE rendering — never emit the literal text `{milestoneId}` to the user. If you cannot capture the id (e.g., the `get_milestone` call failed), do NOT render option 4; fall back to the 3-option block.
+4. Treat the ticket just committed as work-complete (the skill that committed it moves it to the pre-merge status — see docs/DONE_MEANS_MERGED.md; a commit is not a merge, so it is not marked Done)
+5. If every ticket in the milestone is work-complete (Done, Canceled, or the pre-merge status), show the milestone-gate option below. Otherwise leave it out.
+6. When showing the gate option, substitute the milestone's actual `id` into the `{milestoneId}` placeholder BEFORE rendering — never emit the literal text `{milestoneId}` to the user. If you cannot capture the id (e.g., the `get_milestone` call failed), do NOT render the gate option.
 
 Then present the options block:
 
@@ -284,20 +290,17 @@ Then present the options block:
 
 **What's next?**
 
-> **1.** /tld-next — close the ticket out, move to next
->    Best for: ticket is fully complete
+> **1.** Start the next ticket with clean context
+>    Best for: mid-Story — `/clear`, then run `/tld-setup {next-id}`
 
-> **2.** /tld-side-quest — quick fix first
->    Best for: noticed something to polish before moving on
+> **2.** /tld-pr — push the branch and open the PR
+>    Best for: a standalone ticket, or the last ticket of its Story
 
-> **3.** /tld-dashboard — review progress before deciding
->    Best for: want to see where this ticket lands in the overall plan
-
-> **4.** /tld-gate {milestoneId} — run milestone-boundary gate now
+> **3.** /tld-gate {milestoneId} — run milestone-boundary gate now
 >    Best for: this was the last ticket in the milestone; ready for milestone validation
 >    *(only shown when every ticket in the current milestone is work-complete — Done, Canceled, or pre-merge; substitute the milestone's actual `id`)*
 
-Type **1**, **2**, **3**, or **4** to proceed.
+Type **1**, **2**, or **3** to proceed. Substitute the actual `{next-id}`; with no next ticket, leave option 1 out.
 
 **On manual QA approval (manual-QA ticket, nothing committed):**
 
@@ -311,9 +314,9 @@ Before presenting options, check if this was the last ticket in its milestone:
 1. Read the current ticket and note its milestone (the tracker's current-ticket + milestone lookup — see docs/ADAPTERS.md for Linear, docs/JIRA.md for Jira)
 2. Read that milestone's ordered ticket list (Jira: the milestone Story's child tickets by rank; Linear: the `## Order` section of the milestone description)
 3. Look up each ticket's status
-4. Treat the ticket just committed as work-complete (it's about to be moved to the pre-merge status by /tld-next — see docs/DONE_MEANS_MERGED.md; a commit is not a merge, so it is not about to be marked Done)
-5. If every ticket in the milestone is work-complete (Done, Canceled, or the pre-merge status), append the 4th option below. Otherwise present only the first 3.
-6. When appending option 4, substitute the milestone's actual `id` into the `{milestoneId}` placeholder BEFORE rendering — never emit the literal text `{milestoneId}` to the user. If you cannot capture the id (e.g., the `get_milestone` call failed), do NOT render option 4; fall back to the 3-option block.
+4. Treat the ticket just committed as work-complete (the skill that committed it moves it to the pre-merge status — see docs/DONE_MEANS_MERGED.md; a commit is not a merge, so it is not marked Done)
+5. If every ticket in the milestone is work-complete (Done, Canceled, or the pre-merge status), show the milestone-gate option below. Otherwise leave it out.
+6. When showing the gate option, substitute the milestone's actual `id` into the `{milestoneId}` placeholder BEFORE rendering — never emit the literal text `{milestoneId}` to the user. If you cannot capture the id (e.g., the `get_milestone` call failed), do NOT render the gate option.
 
 Then present the options block:
 
@@ -321,20 +324,17 @@ Then present the options block:
 
 **What's next?**
 
-> **1.** /tld-next — close the ticket out, move to next
->    Best for: manual QA is complete
+> **1.** Start the next ticket with clean context
+>    Best for: manual QA is complete — `/clear`, then run `/tld-setup {next-id}`
 
-> **2.** /tld-side-quest — quick fix first
->    Best for: noticed polish during QA
+> **2.** /tld-ticket — file something you noticed during QA
+>    Best for: polish that needs its own ticket
 
-> **3.** /tld-dashboard — review progress before deciding
->    Best for: want to see where this ticket lands in the overall plan
-
-> **4.** /tld-gate {milestoneId} — run milestone-boundary gate now
+> **3.** /tld-gate {milestoneId} — run milestone-boundary gate now
 >    Best for: this was the last ticket in the milestone; ready for milestone validation
 >    *(only shown when every ticket in the current milestone is work-complete — Done, Canceled, or pre-merge; substitute the milestone's actual `id`)*
 
-Type **1**, **2**, **3**, or **4** to proceed.
+Type **1**, **2**, or **3** to proceed. Substitute the actual `{next-id}`; with no next ticket, leave option 1 out.
 
 **On failure (tests fail OR drift detected — before QA gate):**
 
@@ -353,9 +353,9 @@ Then present the options block:
 > **2.** Fix manually, then run /tld-run-test again
 >    Best for: complex failures you want to debug yourself
 
-> **3.** /tld-side-quest — bail to something else and come back
+> **3.** /tld-skip — put the ticket back and work on something else
 >    Best for: need a break or a detour to understand the issue
 
 Type **1**, **2**, or **3** to proceed.
 
-**HARD STOP: After outputting the above, you are DONE. Do NOT proceed to `/tld-next`, do NOT fix failures yourself, do NOT invoke any other skill. Wait for the user to pick an option or type a command.**
+**HARD STOP: After outputting the above, you are DONE. Do NOT close the ticket out, do NOT fix failures yourself, do NOT invoke any other skill. Wait for the user to pick an option or type a command.**

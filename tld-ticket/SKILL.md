@@ -16,7 +16,7 @@ You are creating a standardized tracker ticket that the TLD pipeline can consume
 - User describes work that needs a ticket ("we need to add X", "there's a bug in Y")
 - User wants to plan upcoming work as tickets
 - User says "create a ticket for this"
-- During `/tld-side-quest` when only a description is provided (side-quest should reference this template internally)
+- Another skill's gate offers `/tld-ticket` for something noticed along the way; go back to that gate once the ticket is created
 
 ## Inputs
 
@@ -267,12 +267,9 @@ Then present options:
 > **2.** Create another ticket
 >    Best for: planning more work before starting any of it
 
-> **3.** /tld-dashboard — see where this ticket fits in the plan
->    Best for: want to sequence the new ticket against existing work
-
-> **4.** /tld-save-point — resume the work you were doing before
+> **3.** Go back to what you were doing
 >    Best for: you created this ticket as a follow-up and want to return to your current work
 
-Type **1**, **2**, **3**, or **4** to proceed.
+Type **1**, **2**, or **3** to proceed.
 
 **HARD STOP: After outputting the above, you are DONE. Do NOT invoke `/tld-setup` or any other skill. Wait for the user to pick an option or type a command.**
