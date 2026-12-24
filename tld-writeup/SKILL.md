@@ -63,7 +63,7 @@ This skill's ticket and milestone operations are written using neutral adapter n
   Do not invent an adapter.
 
 **Comment operation.** This skill's whole job includes writing a ticket comment. Resolve it explicitly: on
-**Linear** use the comment-create / comment-update call; on **Jira** use `addCommentToJiraIssue` — which
+**Linear** use the comment-create / comment-update call; on **Jira** use `addOrEditJiraIssueComment` — which
 takes an optional `commentId` to **update** an existing comment (the idempotency mechanism in §3). See
 docs/JIRA.md § Completion comment + handoff.
 
@@ -129,13 +129,13 @@ run).
 **Idempotency by marker.** The comment's first line is the stable marker `# {TICKET-KEY} complete — {title}`
 and its Handoff block carries `Run: {session id}`. To stay idempotent:
 
-1. Read the ticket's existing comments (Jira: `getJiraIssue` with the `comment` field; Linear: the issue's
+1. Read the ticket's existing comments (Jira: `listJiraIssueComments`; Linear: the issue's
    comments).
 2. Look for a prior completion comment for **this ticket + this run** — one whose body contains the
    `# {TICKET-KEY} complete` marker **and** the same `Run: {session id}`.
-   - **Found** → update it in place: `addCommentToJiraIssue` with that comment's `commentId` (Linear:
+   - **Found** → update it in place: `addOrEditJiraIssueComment` with that comment's `commentId` (Linear:
      comment-update). Do not add a new comment.
-   - **Not found** → add a new comment (`addCommentToJiraIssue` with no `commentId`).
+   - **Not found** → add a new comment (`addOrEditJiraIssueComment` with no `commentId`).
 3. Never post a second completion comment for the same ticket + run. If you cannot read existing comments
    (tracker error), stop and report rather than risk a duplicate — do not blind-post.
 

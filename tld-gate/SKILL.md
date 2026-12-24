@@ -248,7 +248,7 @@ This skill does NOT write to `.tld/campaign.md`; runtime state lives in the trac
 1. **Check the children first.** Transition the gated milestone **Story** to a `done`-category status only if every Sub-task is now genuinely in the `done` category (cancel-named statuses count as resolved; the pre-merge status does not). If any Sub-task is still pre-merge or unverified, **defer the rollup**: transition nothing above the ticket level and report "Rollup deferred — {N} Sub-tasks awaiting merge. Re-run /tld-gate {milestoneId} once the PR merges." A deferred rollup is a normal outcome on the human-landed path, not a failure, and the gate still PASSes.
 2. If the Story was transitioned and it has a parent **Epic** and every child Story of the Epic is now `done`, transition the **Epic** to `done` as well; otherwise leave the Epic alone. A deferred Story rollup defers the Epic with it.
 
-Use `getTransitionsForJiraIssue` → `transitionJiraIssue` (status changes are workflow transitions, not field writes). Only ascend — never transition sibling Stories or the Sub-tasks under another Story. On a **FAIL** verdict, transition nothing. Full procedure and guard rails: docs/JIRA.md § Hierarchy rollup.
+Use `listJiraIssueTransitions` → `transitionJiraIssue` (status changes are workflow transitions, not field writes). Only ascend — never transition sibling Stories or the Sub-tasks under another Story. On a **FAIL** verdict, transition nothing. Full procedure and guard rails: docs/JIRA.md § Hierarchy rollup.
 
 **Release boundary — the browser suite is not optional there.** A gate whose PASS would
 leave NO next milestone is a release boundary: every milestone in the project is resolved

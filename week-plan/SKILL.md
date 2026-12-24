@@ -102,10 +102,10 @@ Drafts, shows, and waits. Runs on the planning day the `Cadence` key names, or w
 8. **Set the release** (only with a `Week release` key, and only after the user approves the
    draft). Every ticket in the approved work tables, and the cut ticket once filed, that does
    not carry next week's release yet gets it, through the Jira MCP `editJiraIssue` with
-   `fixVersions: [{"name": "<release>"}]`, one ticket per call (acli has no flag for fix
+   `fields: [{"id": "fixVersions", "value": [{"name": "<release>"}]}]`, one ticket per call (acli has no flag for fix
    versions). On a carried-over ticket this replaces last week's release, so each ticket sits
    in the one week it will be built in. Rows in the rules and waiting-on-a-ruling tables never
-   get it. The release must already exist: neither acli nor the Atlassian MCP can create one,
+   get it. The release must already exist. Creating it is the user's step,
    so if it is missing, name the menu path (Jira, Releases, Create version, with the Monday as
    start date and the cut day as release date) and wait for the user. Then run the status
    script on the new plan to show the release check.

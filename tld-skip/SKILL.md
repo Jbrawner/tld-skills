@@ -61,7 +61,7 @@ Do not fall back to cached state; there is none.
 
 ### 3. Determine the skip-target status
 
-> **Jira path:** the skip target is any `To Do`-category status (prefer one named `Skipped` if the workflow has it, else `Backlog`/`To Do`). Move the sub-task with `getTransitionsForJiraIssue` → `transitionJiraIssue` (status changes are transitions, not field writes). Nothing else changes: there is no `## Order` text, and the sub-task keeps its rank position so it can be resumed. See docs/JIRA.md § Statuses. The Linear steps below do not apply.
+> **Jira path:** the skip target is any `To Do`-category status (prefer one named `Skipped` if the workflow has it, else `Backlog`/`To Do`). Move the sub-task with `listJiraIssueTransitions` → `transitionJiraIssue` (status changes are transitions, not field writes). Nothing else changes: there is no `## Order` text, and the sub-task keeps its rank position so it can be resumed. See docs/JIRA.md § Statuses. The Linear steps below do not apply.
 
 Call `list_issue_statuses` for the configured team. Scan the returned states:
 

@@ -70,7 +70,7 @@ Resolve once per run, in this order. Never hardcode a status name.
 1. **Campaign file.** If `.tld/campaign.md` has an `## Allowed statuses` section, the candidate set
    is that list. Otherwise the candidate set is whatever the tracker reports.
 2. **Ask the tracker** for the ticket's reachable statuses — `list_issue_statuses` on Linear,
-   `getTransitionsForJiraIssue` on the ticket key for Jira (status changes there are workflow
+   `listJiraIssueTransitions` on the ticket key for Jira (status changes there are workflow
    transitions, not field writes; see [JIRA.md](JIRA.md) § Statuses).
 3. **Match by name**, case-insensitively, against: `In PR`, `In Review`, `In Merge`, `Code Review`,
    `Review`, `Ready to Merge`, `Awaiting Merge`, `Pending Merge`. First match wins.
