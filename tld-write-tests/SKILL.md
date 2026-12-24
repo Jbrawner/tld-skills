@@ -127,7 +127,7 @@ For each acceptance criterion, write test cases that verify it. Follow these pri
 
 ### 4. Run tests to confirm RED
 
-Run the resolved test command from step 1b. Every new test should fail. This confirms:
+Run the resolved test command from step 1b, narrowed to the test files you just wrote or changed. Every new test should fail. This confirms:
 - Tests are actually being picked up by the runner
 - Tests are testing something real (not accidentally passing)
 - The test assertions are correctly written (failing for the right reason)

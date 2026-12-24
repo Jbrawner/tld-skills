@@ -29,7 +29,7 @@ Fixing this upstream means wiring `projectMilestoneReorder` into the Linear MCP 
 
 ## Tracker API unreachable
 
-There is no offline mode. Every skill that calls the tracker (`/tld-setup`, `/tld-write-tests`, `/tld-build`, `/tld-run-test`, `/tld-align`, `/tld-audit`, `/tld-commit`, `/tld-pr`, `/tld-skip`, `/tld-gate`, `/tld-ticket`, `/npc-partial`) aborts on the first network error, auth failure, rate limit, or 5xx — there is no retry, no exponential backoff, no fallback to cached state. Read-only skills like `/tld-write-tests` and `/tld-audit` still abort on tracker errors because they embed the canonical "Require current ticket (strict)" block, which queries the tracker at step 1.
+There is no offline mode. Every skill that calls the tracker (`/tld-setup`, `/tld-write-tests`, `/tld-build`, `/tld-run-test`, `/tld-align`, `/tld-audit`, `/tld-commit`, `/tld-pr`, `/tld-skip`, `/tld-gate`, `/tld-ticket`, `/tld-docs`) aborts on the first network error, auth failure, rate limit, or 5xx — there is no retry, no exponential backoff, no fallback to cached state. Read-only skills like `/tld-write-tests` and `/tld-audit` still abort on tracker errors because they embed the canonical "Require current ticket (strict)" block, which queries the tracker at step 1.
 
 This is intentional. The campaign file has no ticket-order or status cache by design, so there is nothing to fall back to. Running half a pipeline against stale local data and reporting "partial success" would mask drift that the user cannot see; failing fast keeps the agent honest.
 

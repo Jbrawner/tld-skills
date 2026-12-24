@@ -43,7 +43,7 @@ Skip for manual-QA tickets. For code tickets, pick which option to mark **(Recom
 - Ticket description or AC mentions any of: `endpoint`, `route`, `RLS`, `policy`, `migration`, `auth`, `permission`, `secret`, `credentials`
 - "Files to Create/Modify" lists 5 or more files
 
-Evaluate `/tld-build` first, then `/tld-write-tests`. If no flip rule matches, the default stays `/tld-full-auto`. Only one option gets the marker. Never mark `/npc-partial` **in the TLD-ticket options block** — it is listed last there because it skips testing and is rarely the right call for real implementation tickets. (The NPC-ticket options block does intentionally mark `/npc-partial` as Recommended — see "Flow selection (TLD vs NPC)" below; that is not a contradiction with this rule, it is the NPC-ticket case being handled separately.) Do not add a "Why recommended" line. The existing "Best for:" lines already explain the tradeoff.
+Evaluate `/tld-build` first, then `/tld-write-tests`. If no flip rule matches, the default stays `/tld-full-auto`. Only one option gets the marker. A docs ticket has its own options block, where `/tld-docs` is always the recommended one. Do not add a "Why recommended" line. The existing "Best for:" lines already explain the tradeoff.
 
 `/tld-audit` is recommended at build-time (see `/tld-build`'s post-implementation hint), not at setup-time — it only has signal once a diff exists. Do not include it as a setup-time flip target.
 
@@ -72,9 +72,9 @@ Evaluate `/tld-build` first, then `/tld-write-tests`. If no flip rule matches, t
 
 ### Approval keyword set
 
-**When to use:** This is the source-of-truth definition. Skills that gate on user approval (`/tld-run-test`, `/tld-commit`, `/tld-pr`, `/npc-partial`) reference this section by name in their own prose — they do NOT re-embed the full definition. They cite it inline (e.g., "see STANDARDS.md § Approval keyword set for the full definition") and list the keywords in passing as part of their own gate language.
+**When to use:** This is the source-of-truth definition. Skills that gate on user approval (`/tld-run-test`, `/tld-commit`, `/tld-pr`, `/tld-docs`) reference this section by name in their own prose — they do NOT re-embed the full definition. They cite it inline (e.g., "see STANDARDS.md § Approval keyword set for the full definition") and list the keywords in passing as part of their own gate language.
 
-Every gate skill that waits for explicit user approval (`/tld-run-test`, `/tld-commit`, `/tld-pr`, `/npc-partial`) accepts this canonical set of affirmative responses. Any of these — and only these — advance the gate:
+Every gate skill that waits for explicit user approval (`/tld-run-test`, `/tld-commit`, `/tld-pr`, `/tld-docs`) accepts this canonical set of affirmative responses. Any of these — and only these — advance the gate:
 
 - `approve`
 - `commit`
@@ -132,7 +132,7 @@ This skill's ticket and milestone operations are written using neutral adapter n
 
 ### Canonical paste-block: Require current ticket (strict)
 
-**When to use:** Action-mode skills (`/tld-align`, `/tld-build`, `/tld-commit`, `/tld-pr`, `/tld-run-test`, `/tld-skip`, `/tld-write-tests`, `/npc-partial`) that should refuse to auto-discover. Zero In-Progress = STOP and tell the user to run `/tld-setup`, the one skill that picks a ticket.
+**When to use:** Action-mode skills (`/tld-align`, `/tld-build`, `/tld-commit`, `/tld-pr`, `/tld-run-test`, `/tld-skip`, `/tld-write-tests`, `/tld-docs`) that should refuse to auto-discover. Zero In-Progress = STOP and tell the user to run `/tld-setup`, the one skill that picks a ticket.
 
 ```
 **Case A0 — same-session setup context (check this first):** if THIS session already ran a formal `/tld-setup` whose output carries the active ticket (ID, AC, Files to Create/Modify) and nothing since indicates the ticket changed — `/tld-skip` has not run, no other ticket was set up or landed since, and the user has not said otherwise — use that in-conversation context as the current ticket and skip the tracker query below. A session without that context falls through to the cases below unchanged.
@@ -152,22 +152,33 @@ If the tracker is unreachable at any step, stop and output:
 Do not fall back to cached state; there is none.
 ```
 
-### Canonical paste-block: Flow selection (TLD vs NPC)
+### Canonical paste-block: Docs or code ticket
 
-**When to use:** Setup-style skills (`/tld-setup`) that classify a ticket into TLD vs NPC and need to decide which option-block variant to render. Embed verbatim. The result determines whether `/npc-partial` gets top billing in the options block (NPC ticket) or stays an optional alternative (TLD ticket).
+**When to use:** Skills that choose between the docs path and the code path (`/tld-setup`, which renders the options for it, and `/tld-docs`, which refuses a code ticket). Embed verbatim, so both draw the line in the same place.
 
 ```
-**Classify the ticket as TLD or NPC before rendering the options block.**
+**Decide whether this is a docs ticket or a code ticket.** Go by the files, never by the label or the title.
 
-Read `.tld/campaign.md` for `Test Commands.Backend` (the canonical signal).
+**Docs ticket** — only words change, and every file is one of these:
+1. A file people read: `.md`, `.mdx`, `.txt`, a changelog, or the `VERSION` file that goes with it. A file Claude or a program follows (a `SKILL.md`, a `CLAUDE.md`, a prompt, `.tld/campaign.md`) is code, whatever its ending.
+2. A file that holds text people see (a locale catalog, a page, a component, an email), where only the visible words change. The code, markup, keys and settings around them stay as they are.
+3. A test that checks that exact text.
 
-**NPC ticket** — classify as this if BOTH:
-1. `Test Commands.Backend` is the literal string `skip` (case-insensitive).
-2. The ticket scope is content/docs only — no files in `Stack.Backend directory`, `Stack.Frontend directory`, or paths matching `migrations/`, `supabase/`, `api/`, `auth/`, `rls/`. "Files to Create/Modify" lists only `.md`, `.mdx`, `.txt`, `.json` content files, README updates, or files under a marketing/landing surface.
+**Code ticket** — everything else, any ticket that names no files, and any ticket where you are not sure.
+```
 
-**TLD ticket** — everything else (the default).
+### Canonical paste-block: Affected tests only
 
-When the classification is NPC, render the options block with `/npc-partial` as position 1 (recommended) and `/tld-build` as position 2. When the classification is TLD, keep the standard ordering with `/npc-partial` listed last.
+**When to use:** Per-ticket skills that run tests (`/tld-build`, `/tld-align`, `/tld-run-test`, `/tld-commit`). Embed verbatim right after the skill resolves its test command. `/tld-pr` and `/tld-gate` do not embed it: they own the one whole run.
+
+```
+**Run only the affected tests.** The whole suite runs once, before the PR (`/tld-gate` or `/tld-pr`), not on every ticket.
+
+1. **Find them.** The test files this ticket adds or changes, plus every test file that imports or names a changed file (`git grep -lF '<name>' -- '*.test.*' '*.spec.*'`; Vitest's `related` and Jest's `--findRelatedTests` follow imports for you).
+2. **Narrow the resolved command to those files.** Keep its prefix (`. <file> &&`), its build step and its worker limit, and pass the paths to the test runner.
+3. **Run the whole resolved command instead** when the change touches a migration, code many features share (a hook, a helper, a common component), test setup, config or a dependency; when step 1 finds nothing; or when the runner cannot take file paths.
+
+A docs ticket runs the tests `/tld-docs` step 4 finds, and no others. In the output, say which tests ran: "affected tests, {n} files" or "whole suite, because {reason}".
 ```
 
 ### Canonical paste-block: Required workspace labels

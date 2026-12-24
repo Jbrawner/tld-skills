@@ -150,7 +150,9 @@ A full run costs about 45 minutes. Run it once, on the exact tree that will merg
 
 ### 5. Full regression test
 
-Run the `Full` command from campaign Test Commands. This is the cumulative regression, not just the current milestone's tests.
+Run the `Full` command from campaign Test Commands. This is the cumulative regression, not just the current milestone's tests. The tickets ran only the tests they affect, so this is the first whole run of this work.
+
+**When only words changed on this branch** (it has commits ahead of `origin/{default}`, and every file in `git diff --name-only origin/{default}...HEAD` is on `/tld-docs` step 2's list), run the tests `/tld-docs` step 4 finds plus each CI job the repo runs for those paths, in place of `Full`, and say so in the report.
 
 If `Test Commands.Full` is empty, stop and output:
   "No Full test command defined in .tld/campaign.md Test Commands. Run /campaign-edit to set one."

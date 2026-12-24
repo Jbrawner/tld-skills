@@ -43,7 +43,8 @@
 #   tld-loop LAB-397 --dry            # print the plan, run nothing
 #   tld-loop LAB-397                  # run the whole Story, stop at the pre-merge banner
 #   tld-loop LAB-397 --from LAB-400   # resume from a ticket
-#   tld-loop LAB-397 --pr             # …then push the branch and open the PR (no merge)
+#   tld-loop LAB-397 --pr             # …then run the campaign's Full suite once, push the
+#                                     #   branch and open the PR (no merge). Red = no push.
 #   tld-loop LAB-397 --merge          # …then squash-merge, ONLY on positively-confirmed
 #                                     #   green CI, and mark the merged tickets Done.
 #                                     #   Passing the flag IS the permission for that run;
@@ -217,6 +218,18 @@ run_ticket() {
   fi
 }
 
+# ---- the one whole run ------------------------------------------------------
+# Each ticket ran only the tests it affects, so the campaign's Full command runs
+# here, once, on the branch about to be pushed. Red means nothing is pushed.
+full_suite_green() {
+  local cmd; cmd="$(sed -n 's/^- Full:[[:space:]]*//p' .tld/campaign.md | head -1)"
+  case "$cmd" in
+    ""|[Ss][Kk][Ii][Pp]) note "No Full test command in .tld/campaign.md — pushing on the tickets' own test runs."; return 0;;
+  esac
+  say "Running the whole suite once before the push…  log: $LOG_DIR/full-suite.log"
+  bash -c "$cmd" >"$LOG_DIR/full-suite.log" 2>&1 </dev/null
+}
+
 # ---- main -------------------------------------------------------------------
 say "TLD loop — Story $STORY on branch $BRANCH"
 note "tickets (rank order): ${TICKETS[*]}"
@@ -255,6 +268,9 @@ if [ "$PR" = "1" ] && [ "$DRY" = "0" ]; then
   AHEAD="$(git rev-list --count "origin/${DEFAULT_BRANCH}..HEAD" 2>/dev/null || echo 0)"
   if [ "$AHEAD" -eq 0 ]; then
     note "Branch has no commits ahead of origin/${DEFAULT_BRANCH} — nothing to land."
+  elif ! full_suite_green; then
+    END_STATE="suite_failed"
+    printf -- '⛔ the whole suite is red — nothing pushed, nothing opened, nothing merged. See %s\n' "$LOG_DIR/full-suite.log" >>"$PROGRESS"
   elif ! git push -u origin "$BRANCH"; then
     END_STATE="push_failed"
     printf -- '⛔ push failed — branch %s is local-only. Nothing opened, nothing merged.\n' "$BRANCH" >>"$PROGRESS"
@@ -416,6 +432,18 @@ EOF
   …then merge it, and run /tld-gate to mark the tickets Done.
 EOF
     hr 33; echo
+    ;;
+  suite_failed)
+    hr 31; hr_line 31 "⛔ NOT PUSHED — the whole suite is red."
+    hr 31
+    cat <<EOF
+  Every ticket passed its own tests, but the campaign's Full command failed.
+  '$BRANCH' is local only: no push, no PR, no merge.
+
+  Read $PWD/$LOG_DIR/full-suite.log, fix it, commit,
+  then run this again with the same flag (finished tickets are skipped).
+EOF
+    hr 31; echo
     ;;
   push_failed)
     hr 31; hr_line 31 "⛔ PUSH FAILED — the work exists ONLY on this machine."

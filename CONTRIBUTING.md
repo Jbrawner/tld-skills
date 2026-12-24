@@ -42,17 +42,13 @@ Do NOT edit a block in a single SKILL.md and leave the others stale. Do NOT intr
 
 ## CHANGE_LOG.md scope
 
-`CHANGE_LOG.md` (or whatever path the campaign's `Stack.Changelog path` field points at) is updated by the **TLD code path only**: `/tld-run-test`, `/tld-commit`, and `/tld-pr` each read the configured changelog path and add an entry as part of the commit step.
+`CHANGE_LOG.md` (or whatever path the campaign's `Stack.Changelog path` field points at) is updated by the skills that commit: `/tld-run-test`, `/tld-commit`, `/tld-pr` and `/tld-docs` each read the configured path and add an entry as part of the commit step.
 
-`/npc-partial` deliberately **does not** update the changelog. It ships content / docs / copy work where the campaign's test command is `skip`, and doc-only commits typically aren't user-visible behavior changes worth a changelog entry.
-
-**If your repo enforces a CI changelog gate that fires on every commit** (regardless of scope), an `/npc-partial` commit will fail CI on push. Edit the changelog while reviewing the diff at its hard stop, then approve.
-
-This is intentional and is **not** drift across the commit-emitting skills — the exemption is documented for the same reason the writer/reader matrix below is documented: future changes to the framework should preserve the exemption (or amend this paragraph if the rationale changes).
+`/tld-docs` adds one only when a changed file sits in a codebase that has a changelog. Docs outside every codebase get no entry unless the repo's own PR doc asks for one.
 
 ## Canonical shared blocks
 
-The 12 canonical reusable blocks (6 shared blocks + 6 paste-blocks) have moved to **[STANDARDS.md](STANDARDS.md)**. The rules around editing them (the "no-drift rule" above) still apply — STANDARDS.md is now the source of truth that skill copies must match.
+The 13 canonical reusable blocks (6 shared blocks + 7 paste-blocks) have moved to **[STANDARDS.md](STANDARDS.md)**. The rules around editing them (the "no-drift rule" above) still apply — STANDARDS.md is now the source of truth that skill copies must match.
 
 For the canonical set of approval keywords every gate skill accepts, see [STANDARDS.md § Approval keyword set](STANDARDS.md#approval-keyword-set).
 
@@ -183,11 +179,11 @@ Every TLD and campaign skill falls into exactly one category below. This matrix 
 |---|---|---|
 | **Writes `.tld/campaign.md`** | `/campaign-init`, `/campaign-edit` | Local file — creates or edits the four sections |
 | **Writes tracker structure** (tickets) | `/tld-ticket` | The tracker — creates tickets under the active milestone |
-| **Writes tracker ticket status** (state transitions) | `/tld-setup`, `/tld-skip`, `/tld-commit`, `/tld-run-test`, `/tld-pr` | The tracker — flips ticket status (Todo ↔ In Progress ↔ pre-merge). **None of them writes Done** — see the Done-means-merged note below the table. |
+| **Writes tracker ticket status** (state transitions) | `/tld-setup`, `/tld-skip`, `/tld-commit`, `/tld-run-test`, `/tld-pr`, `/tld-docs` | The tracker — flips ticket status (Todo ↔ In Progress ↔ pre-merge). **None of them writes Done** — see the Done-means-merged note below the table. |
 | **Writes Done** (after confirming a merge) | `/tld-gate`, `/tld-hub` | The tracker — the only two skills allowed to set a done-category status, and only once the code is confirmed on the default branch. |
 | **Read-only** | `/tld-write-tests`, `/tld-build`, `/tld-align`, `/tld-audit` | Nothing in the campaign file or ticket status — queries the tracker and/or the campaign file. `/tld-audit` also posts its findings comment and files out-of-scope findings as tickets |
 | **Local-git only** (no tracker, no campaign.md) | `/tld-recenter` | Local git — creates a fresh branch off `main`; refuses if working tree is dirty |
-| **Aggregator** (writes indirectly, via sub-skills) | `/tld-full-auto`, `/npc-partial` | Whatever sub-skills write. `/npc-partial` chains `/tld-build` → commit → the close-out in `/tld-commit` step 7. `/tld-full-auto` runs the pipeline only to a verified checkpoint and stops before commit — it never commits, pushes, opens a PR, or marks Done itself. It is the one aggregator that also writes a tracker resource of its own: a best-effort ticket comment (LOW audit findings on a clean run; the stop reason on any stop). |
+| **Aggregator** (writes indirectly, via sub-skills) | `/tld-full-auto` | Whatever sub-skills write. `/tld-full-auto` runs the pipeline only to a verified checkpoint and stops before commit — it never commits, pushes, opens a PR, or marks Done itself. It is the one aggregator that also writes a tracker resource of its own: a best-effort ticket comment (LOW audit findings on a clean run; the stop reason on any stop). |
 | **Merges the default branch** (the only such skill) | `/tld-hub` | A lane's PR + the tracker. Merges on positively-confirmed green CI with the user's merge words on record, then marks the merged tickets Done. A goal composed by `/tld-goal-handoff` does the same for its own Stories; the skill itself only prints text. See the merge note below the table. |
 | **Writes release artifacts** (CHANGELOG bump + release branch + GitHub Release) | `/skills-release` | This repo — bumps `CHANGELOG.md`, opens a release-branch PR, and after merge runs `gh release create` to publish a tagged GitHub Release. Then watches the marketplace auto-bump workflow that runs in `Jbrawner/claude-skills`. Does not touch the tracker or `.tld/campaign.md`. |
 

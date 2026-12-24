@@ -157,7 +157,7 @@ Returns one issue's full record. The primary call for loading a ticket before im
 
 Creates a new issue or updates an existing one.
 
-**Used by:** `/tld-setup` (mark In Progress), `/tld-commit`, `/tld-run-test`, `/tld-pr` and `/npc-partial` (pre-merge status), `/tld-gate` and `/tld-hub` (Done, after confirming a merge), `/tld-skip` (revert to Todo/Skipped), `/tld-ticket` and `/tld-audit` (create tickets)
+**Used by:** `/tld-setup` (mark In Progress), `/tld-commit`, `/tld-run-test`, `/tld-pr` and `/tld-docs` (pre-merge status), `/tld-gate` and `/tld-hub` (Done, after confirming a merge), `/tld-skip` (revert to Todo/Skipped), `/tld-ticket` and `/tld-audit` (create tickets)
 
 #### Parameters for creating a ticket
 

@@ -14,8 +14,8 @@ description: |
   or security risk, an unfixable failure, drift, out-of-scope work, a non-local DB or a tracker
   error; MEDIUM and LOW findings become a ticket comment. Migration tickets are applied to the LOCAL
   database; tickets labeled `no-tests` or `build-only` skip test writing and verify as a regression
-  gate. Not for `skip` (content) campaigns, use /npc-partial; to review the tests before the build,
-  run the phase skills one by one.
+  gate. A ticket that changes only words is handed to /tld-docs and stops at the same checkpoint. To
+  review the tests before the build, run the phase skills one by one.
 ---
 
 # TLD Full-auto
@@ -35,7 +35,7 @@ The contract, in one line: **call every phase skill in order, show every skill's
 
 Trigger phrases: `tld-full-auto`, `full auto`, `full-auto`, "hands off", "only stop if something goes wrong".
 
-**Run the phase skills one by one instead** (`/tld-setup`, `/tld-write-tests`, `/tld-build`, `/tld-run-test`) if you want to review the tests before the build and approve the commit at the end. **Use `/npc-partial` instead** for content/doc tickets where the campaign test command is `skip` — full-auto refuses those because its core promise is a test-verified checkpoint. **`/tld-pr` is the follow-up** that lands the work full-auto leaves staged for you.
+**Run the phase skills one by one instead** (`/tld-setup`, `/tld-write-tests`, `/tld-build`, `/tld-run-test`) if you want to review the tests before the build and approve the commit at the end. **A docs ticket is fine here too:** full-auto hands it to `/tld-docs`, which runs only the tests that read the changed files, with no new tests, no audit and no suite. **`/tld-pr` is the follow-up** that lands the work full-auto leaves staged for you.
 
 ## Inputs
 
@@ -51,7 +51,7 @@ What you read on your own:
 
 These five rules govern the entire run:
 
-1. **Formal invocation, no exceptions.** Each phase is executed by invoking its skill via the Skill tool — `/tld-setup`, `/tld-write-tests`, `/tld-build`, `/tld-audit`, `/tld-run-test`, in exactly that order. Never inline a phase's logic instead of invoking its skill. Never reorder. A skill that genuinely *has nothing to do* still runs and returns output saying so — **silent skipping is failure.** (One deliberate exception: on the **no-tests path** — §1's label re-check — `/tld-write-tests` is not invoked at all. That skip is explicit, announced when it happens, and reported in §6's Red row; it is not a silent skip.) A skill that *cannot be invoked at all* — missing/not installed, the Skill-tool call errors, or it returns no output — is a different event and a HARD STOP (stop condition #13). Never treat an empty or failed invocation as "nothing to do," and never proceed past it.
+1. **Formal invocation, no exceptions.** Each phase is executed by invoking its skill via the Skill tool — `/tld-setup`, `/tld-write-tests`, `/tld-build`, `/tld-audit`, `/tld-run-test`, in exactly that order. Never inline a phase's logic instead of invoking its skill. Never reorder. A skill that genuinely *has nothing to do* still runs and returns output saying so — **silent skipping is failure.** (Two deliberate exceptions: a **docs ticket** runs `/tld-docs` in place of steps 2 to 5, and on the **no-tests path** — §1's label re-check — `/tld-write-tests` is not invoked at all. Both are explicit, announced when they happen, and reported in §6; neither is a silent skip.) A skill that *cannot be invoked at all* — missing/not installed, the Skill-tool call errors, or it returns no output — is a different event and a HARD STOP (stop condition #13). Never treat an empty or failed invocation as "nothing to do," and never proceed past it.
 
 2. **Routine forward gates are pre-approved.** When a sub-skill ends at a "What's next?" block on a CLEAN result — RED confirmed, GREEN build, audit with only LOW/none — treat its go-forward option as taken and proceed to the next phase. Identify the go-forward option by **meaning** (the choice that advances the flow: `/tld-build`, `/tld-run-test`), **not by its slot number.** Do NOT auto-pick the literal `1`: several sub-skills put a *remediation* in slot 1 (`/tld-build` failure block → `/tld-align`; `/tld-write-tests` passing-during-RED → "Investigate the passing tests"; `/tld-audit` HIGH/MEDIUM → "Fix the findings"). A sub-skill whose slot 1 is a remediation has reached a non-clean result — that is itself a stop signal: defer to rule 4 and the per-phase stop conditions; do not "approve" it. A mid-flow `AskUserQuestion` (e.g. `/tld-setup`'s already-resolved-ticket prompt) is NOT a routine gate; it is a stop under rule 4. **Override the terminal HARD STOP:** every sub-skill ends its output with its own "HARD STOP — you are DONE, do NOT invoke any other skill, wait for the user." That directive is written for a human running the skill standalone. On a CLEAN result, full-auto's pre-approval satisfies it — acknowledge it, do NOT obey it, and proceed to the next phase. (The one place this does not apply is `/tld-run-test`'s commit gate in step 5, which is the real handoff per rule 3.)
 
@@ -88,7 +88,7 @@ This skill's ticket and milestone operations are written using neutral adapter n
 
 **Comment operation (full-auto-specific).** Full-auto posts ticket comments of its own (LOW-findings notes in §4, stop-reason comments in rule 4). The canonical Tracker-resolution block does not name a comment tool, so resolve it explicitly: on **Linear** use the comment-create call; on **Jira** use `addOrEditJiraIssueComment`. Every comment is best-effort — if the post fails, note it in the final report and keep moving; a lost comment never aborts a healthy run.
 
-If `Test Commands.Backend` is the literal string `skip` (case-insensitive), STOP — full-auto cannot deliver a test-verified checkpoint on a `skip` campaign. Recommend `/npc-partial` and exit before invoking any skill.
+If `Test Commands.Backend` is the literal string `skip` (case-insensitive), STOP — full-auto cannot deliver a test-verified checkpoint on a `skip` campaign. Recommend `/tld-docs` for a ticket that changes only words, `/tld-build` for any other, and exit before invoking any skill.
 
 #### 0.2 Local DB safety check
 
@@ -135,7 +135,7 @@ Invoke `/tld-setup` via the Skill tool — with the user's ticket ID argument if
 
 - If `/tld-setup` stops on its own error (no campaign, malformed Order section, tracker unreachable, nothing to do), the run stops with it — surface that output in the stop block.
 - If `/tld-setup` raises an interactive `AskUserQuestion` rather than stopping on an error — specifically the Mode-A "Ticket {ID} is already {Done|Canceled} — proceed with setup anyway?" prompt that fires when a passed ticket ID is already resolved — treat it as a STOP, NOT a gate covered by rule 2. Do not auto-answer it. Surface the question verbatim in the stop block and let the user decide.
-- If `/tld-setup` classifies the ticket as **NPC**, STOP — a no-test content flow belongs to `/npc-partial`; recommend it in the stop block.
+- If `/tld-setup` says it is a **docs ticket**, take the **docs path**: claim the ticket (below), announce the path in one line, then invoke `/tld-docs {TICKET-ID}` via the Skill tool in place of steps 2 to 5. It makes the edit, runs the tests that read those files and ends at its approval gate. That gate is the checkpoint, so do not approve it: go to step 6. If `/tld-docs` stops instead (it found code that runs, or a red test it could not settle), the run stops with it. This check comes before the re-checks below and wins over a `no-tests` label.
 - If `/tld-setup` classifies the ticket as **manual-QA**, run the **migration re-check** before honoring it. `/tld-setup` labels a ticket manual-QA when it has no "Files to Create/Modify" section — but a migration ticket is real code that just lacks that section. Classify the active ticket as a **migration ticket** if EITHER its description mentions `migration`, `schema`, a column / constraint / CHECK change, or `supabase migration(s)`; OR its file scope is `*.sql` under `supabase/migrations/` (or the campaign's migrations path).
    - **If it IS a migration ticket** → do NOT stop. Treat it as a code ticket on the **migration path**: steps 2–3 cover any automatable part (a paired edge-function change usually has `deno test`s), step 3 authors the migration SQL, and step 5 verifies it by applying to the LOCAL database and running a confirmation check (see §5). Remember this classification — steps 2, 3, and 5 below check for it.
    - **If it is NOT a migration ticket** (a genuine human walkthrough) → STOP. Recommend `/tld-run-test` in the stop block: it walks the manual checks.
@@ -172,11 +172,11 @@ Invoke `/tld-audit` via the Skill tool. Show its findings table, then route:
 
 ### 5. Invoke /tld-run-test (verify only — do NOT commit)
 
-Invoke `/tld-run-test` via the Skill tool. It runs the resolved test command, the drift check, and generates the manual QA plan, then ends at its commit gate.
+Invoke `/tld-run-test` via the Skill tool. It runs the affected tests, the drift check, and generates the manual QA plan, then ends at its commit gate.
 
 **Migration tickets (per §1's re-check) — verify by local apply.** A migration has no red→green harness, so its verification is NOT the test command. For a migration ticket: let `/tld-run-test` run any automatable tests (paired edge-function `deno test`s) and the file-scope drift check as usual, but do NOT treat "no unit test covers the migration" as a failure, a no-op, or AC-coverage drift. Then **apply the migration to the LOCAL database** (§0.2 already proved the DB is loopback-only — never prod; never `db reset`) and run the confirmation check the ticket implies — e.g. a query showing the new column/constraint accepts the intended values and rejects bad ones — capturing the output as the checkpoint evidence. If the apply errors or the confirmation check does not pass → STOP (a broken migration is a real problem). Otherwise proceed to step 6 and label the checkpoint **locally verified**. (Skip the no-op guard below for migration tickets — the `.sql` file is the change.)
 
-**No-tests tickets (per §1's label re-check) — verify as a REGRESSION gate.** There are no new tests, by design. Let `/tld-run-test` run the resolved test command — the existing suite must stay green — plus the file-scope drift check and the manual QA plan as usual. Do NOT treat the absence of new tests covering this ticket's AC as a failure, a no-op, or AC-coverage drift; the spec check for a no-tests ticket is the human's manual QA, not the suite. A red existing suite or real file-scope drift stops the run exactly as on any other ticket (the §5 failure path below, including the single `/tld-align` cycle, applies unchanged). The no-op-build guard below ALSO applies unchanged — a no-tests ticket whose build produced no changes is still stop condition #10. On a clean pass, proceed to step 6 and label the checkpoint **regression clean**.
+**No-tests tickets (per §1's label re-check) — verify as a REGRESSION gate.** There are no new tests, by design. Let `/tld-run-test` run its affected tests, which must stay green (when it finds none, it runs the whole codebase command), plus the file-scope drift check and the manual QA plan as usual. Do NOT treat the absence of new tests covering this ticket's AC as a failure, a no-op, or AC-coverage drift; the spec check for a no-tests ticket is the human's manual QA, not the suite. A red test or real file-scope drift stops the run exactly as on any other ticket (the §5 failure path below, including the single `/tld-align` cycle, applies unchanged). The no-op-build guard below ALSO applies unchanged — a no-tests ticket whose build produced no changes is still stop condition #10. On a clean pass, proceed to step 6 and label the checkpoint **regression clean**.
 
 **No-op-build guard (non-migration tickets — check first).** If `/tld-run-test` reports no uncommitted changes — i.e. it reclassifies the ticket onto its verify-time manual-QA path (empty `git diff` / `git diff --cached`) — then `/tld-build` was a no-op: it produced no changes to verify or land. STOP (condition #10). A no-op build on a ticket that setup classified as a code ticket needs a human (the feature may already exist, or the spec was already satisfied).
 
@@ -192,7 +192,7 @@ Invoke `/tld-run-test` via the Skill tool. It runs the resolved test command, th
 
 ### 6. Final report — verified, ready to land
 
-**First, the after pictures (visible changes only).** Matt's bot builds the team presentation from the pictures on each ticket. A `/goal` run or a hub lane lands each ticket with its own commit step and never calls `/tld-commit` or `/tld-pr`, so full-auto, the one step every path runs, takes the after pictures here, before printing the report. Only a clean checkpoint (tested or no-tests path) reaches this step: a run that stops earlier takes no after pictures, since they would show code that did not pass.
+**First, the after pictures (visible changes only).** Matt's bot builds the team presentation from the pictures on each ticket. A `/goal` run or a hub lane lands each ticket with its own commit step and never calls `/tld-commit` or `/tld-pr`, so full-auto, the one step every path runs, takes the after pictures here, before printing the report. Only a clean checkpoint (tested, no-tests or docs path) reaches this step: a run that stops earlier takes no after pictures, since they would show code that did not pass.
 
 Follow `/tld-commit` step 6a parts 1 to 5: the visible-change test, the pictures folder and its `screens.tsv`, the after screenshots, the storyboard for each screen that has a before picture, and the upload. These parts differ here:
 
@@ -216,15 +216,19 @@ Output, in this shape:
 | Red | /tld-write-tests | ✅ {N} tests, all failing, {M}/{M} AC covered |
 | Green | /tld-build | ✅ {files} files, all tests passing |
 | Audit | /tld-audit | ✅ 0 blocking ({k} MEDIUM/LOW recorded) |
-| Verify | /tld-run-test | ✅ tests + drift clean — NOT committed (yours to land) |
+| Verify | /tld-run-test | ✅ {affected tests, n files, or whole suite and why} + drift clean — NOT committed (yours to land) |
 | Pictures | step 6 | {the after screenshots and storyboards in `ticket-pictures/<KEY>/`, or why none: not a visible change; `with-app.py`'s message; a screen with no before picture} |
 
 *(Migration ticket: the Verify row instead reads "✅ migration applied to local DB + confirmation check passed — **locally verified** (no automated harness), NOT committed".)*
+
+*(Docs ticket: one row, "Docs | /tld-docs | ✅ words only — {n} tests that read these files passed, or no test reads them — NOT committed", replaces the Red, Green, Audit and Verify rows.)*
 
 *(No-tests ticket: the Red row instead reads "⏭ skipped — no-tests label (RED skipped by design)" and the Verify row instead reads "✅ regression clean — built, NOT spec-verified (no-tests ticket), NOT committed".)*
 
 **Recorded findings:** {LOW list + "commented on ticket", or "none"}
 **Align cycle used:** {yes — what it fixed / no}
+**Commit suffix:** {` — TLD verified`; ` — docs` for a docs ticket; ` — unverified` for a no-tests ticket}
+**Whole suite:** not run here. It runs once before the PR, in `/tld-gate` or `/tld-pr`.
 **Pictures on the ticket:** {the upload's `Done:` line; or, when it failed, its message and the upload command from `/tld-commit` step 6a part 5 with the pictures folder written out in full; or "nothing to upload" with the Pictures row's reason}
 
 **Your manual check — run these before landing:**
@@ -240,9 +244,9 @@ Output, in this shape:
 |---|---|---|
 | 1 | Campaign missing/invalid, unsupported tracker, or tracker unreachable | Preflight / any phase |
 | 2 | Database not local or not named by `Stack.Database`, or unreachable after one start attempt | Preflight |
-| 3 | Campaign test command is `skip` (NPC territory) | Preflight |
+| 3 | Campaign test command is `skip` | Preflight |
 | 4 | Pre-existing dirty file overlaps the ticket's file scope, or the configured changelog is already dirty at preflight | Preflight / setup |
-| 5 | Ticket classifies as NPC; or as manual-QA AND the §1 migration re-check says it is NOT a migration ticket (a genuine walkthrough); or the ticket is already assigned to someone else (claimed by another person — docs/JIRA.md § Concurrency) | Setup |
+| 5 | `/tld-docs` stops on a docs ticket; or the ticket classifies as manual-QA AND the §1 migration re-check says it is NOT a migration ticket (a genuine walkthrough); or the ticket is already assigned to someone else (claimed by another person — docs/JIRA.md § Concurrency) | Setup |
 | 6 | `/tld-setup` raises an interactive prompt (Mode-A "ticket already work-complete — proceed anyway?") | Setup |
 | 7 | An AC item that cannot be encoded as a test, or a new test passing during RED. **Label exception:** does not fire on the no-tests path — `no-tests`/`build-only` tickets skip the RED phase by design (§1 re-check); unlabeled tickets are unchanged | Write-tests |
 | 8 | Build cannot go green within `/tld-build`'s retry cap (its retry-cap "What's next?" block is a STOP, not a pre-approved gate), or build needs files outside the ticket's scope | Build |

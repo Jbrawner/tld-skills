@@ -18,26 +18,28 @@ A set of Claude Code skills for **Test-Led Development (TLD)**. Drives a project
 
 ---
 
-## Two flows: TLD and NPC
+## Three routes: code, no tests, docs
 
-The framework ships with three routes. Same ticket model, same hard stops, same issue tracker (Jira or Linear). What differs is how the work gets verified.
+Same ticket model, same hard stops, same issue tracker (Jira or Linear). What differs is how the work gets verified.
 
-| | **TLD (core)** | **TLD no-tests path** | **NPC ("no preview check")** |
+| | **Code (the core)** | **No-tests path** | **Docs path** |
 |---|---|---|---|
-| **Pipeline** | red → review → green → verify → commit | green → verify (regression only) → commit | build → you review the diff → commit |
-| **Tests** | mandatory; tests ARE the spec | no new tests; the existing suite must stay green | none — explicitly skipped |
-| **Drift check** | yes — diff vs ticket AC | file scope only; missing new tests is not drift | none |
-| **Best for** | features, bug fixes, anything that touches behavior | bugs with no harness, config tweaks, skill and doc edits in a repo that still has a suite | content edits, doc updates, copy changes, README tweaks |
-| **Trigger condition** | `Test Commands.Backend ≠ skip` AND ticket scope touches code | the ticket carries the `no-tests` (or `build-only`) label | `Test Commands.Backend = skip` AND scope is content/docs only |
-| **Skills** | `/tld-write-tests`, `/tld-build`, `/tld-run-test`, `/tld-align` | `/tld-full-auto` (label-gated), `/tld-build` | `/npc-partial` |
+| **Pipeline** | red → review → green → verify → commit | green → verify (regression only) → commit | edit → you review the diff → commit |
+| **Tests** | mandatory; tests ARE the spec | no new tests; the ones the change affects must stay green | only the tests that read the changed files, often none |
+| **Drift check** | yes — diff vs ticket AC | file scope only; missing new tests is not drift | the diff must be words only |
+| **Best for** | features, bug fixes, anything that touches behavior | bugs with no harness, config tweaks | docs, changelogs, help text, labels, copy |
+| **Trigger condition** | the ticket changes code that runs | the ticket carries the `no-tests` (or `build-only`) label | only words change: docs, visible text, and the tests that check that text |
+| **Skills** | `/tld-full-auto`, or `/tld-write-tests`, `/tld-build`, `/tld-run-test`, `/tld-align` one by one | `/tld-full-auto` (label-gated), `/tld-build` | `/tld-docs` (`/tld-full-auto` hands a docs ticket to it) |
 
-**TLD is the core.** Hard stops, drift detection, and tests-as-spec are the central guardrails — use TLD for any change with functional impact.
+**Code is the core.** Hard stops, drift detection, and tests-as-spec are the central guardrails — use this route for any change with functional impact.
 
-**The no-tests path is for real work that has no harness.** A bug you can only confirm by hand, a config change, an edit to the skill files themselves. Label the ticket `no-tests` and `/tld-full-auto` skips the red phase on purpose instead of stopping at "this AC cannot be encoded as a test," then treats the existing suite as a regression gate. The checkpoint is honest about what it proves: regression-clean, not spec-verified. Your manual check is the spec verification. Unlabeled tickets are unaffected.
+**Each ticket runs the tests it affects; the whole suite runs once, before the PR.** `/tld-gate` runs it at a Story's end and `/tld-pr` runs it for anything the gate has not covered. A change to a migration, shared code, test setup or config runs its whole suite on the ticket too.
 
-**NPC has its place.** A typo fix in a marketing page or a README clarification doesn't benefit from a red phase (there's no behavior to test) and dragging it through one wastes time. NPC trades the test-as-spec guarantee for speed on content-shaped work. The diff is the spec; manual review is the verification. NPC refuses to run when the campaign resolves to a real test command, so a repo with a working suite cannot land untested commits through it by accident.
+**The no-tests path is for real work that has no harness.** A bug you can only confirm by hand, or a config change. Label the ticket `no-tests` and `/tld-full-auto` skips the red phase on purpose instead of stopping at "this AC cannot be encoded as a test," then treats the existing tests as a regression gate. The checkpoint is honest about what it proves: regression-clean, not spec-verified. Your manual check is the spec verification. Unlabeled tickets are unaffected.
 
-When in doubt, default to TLD. Reach for the no-tests label when the work is genuinely untestable rather than merely inconvenient to test, and let NPC fire only when the campaign's test command is literally `skip` AND the change is text/docs.
+**The docs path is for words.** A typo fix or a README clarification has no behavior to test, and dragging it through a red phase and a full suite wastes time. `/tld-docs` works in a repo with a real suite: it runs the tests that read the changed files, shows you the diff, and commits on your approval. It decides by the files, not by a label, and refuses anything that changes code that runs.
+
+When in doubt, treat it as code.
 
 ### How the work lands
 
@@ -114,7 +116,6 @@ The Getting Started section uses Option A's command form. If you installed via O
 |---|---|
 | `/tld-x` | `/tld:x` |
 | `/campaign-x` | `/tld:campaign-x` |
-| `/npc-x` | `/tld:npc-x` |
 
 If the slash commands don't appear after restart, check that `~/.claude/skills` resolves to the cloned directory (Option A) and that each skill subdirectory contains a `SKILL.md` file at its root, or that the plugin is enabled in Claude Code's `/plugin` view (Option B).
 
@@ -235,7 +236,7 @@ For the full list, see [LIMITATIONS.md](LIMITATIONS.md). For the issue tracker a
 |---|---|
 | [LIMITATIONS.md](LIMITATIONS.md) | Known constraints — Jira/Linear only, Vitest/Jest assumed, Supabase local DB assumed |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Test-led philosophy, hard-stop rules, the no-drift rule, and the full Campaign File + Milestone contract (campaign schema, milestone description schema, the `## Order` parser algorithm, and the writer/reader matrix) |
-| [STANDARDS.md](STANDARDS.md) | Canonical text of the 12 reusable shared blocks (6 shared + 6 paste-blocks) that appear verbatim across multiple skills (the source of truth for `scripts/verify-block-alignment.py`) |
+| [STANDARDS.md](STANDARDS.md) | Canonical text of the 13 reusable shared blocks (6 shared + 7 paste-blocks) that appear verbatim across multiple skills (the source of truth for `scripts/verify-block-alignment.py`) |
 | [CHANGELOG.md](CHANGELOG.md) | Release history — what's added, changed, and removed |
 | [RELEASING.md](RELEASING.md) | How to cut a new release — the 4-step procedure, what the workflow automates, recovery if it fails, and PAT rotation |
 | [docs/ADAPTERS.md](docs/ADAPTERS.md) | Issue tracker adapter interface — every MCP call the TLD skills make, parameters and response fields, and edge cases (auto-linking, rate limits) for future Jira / GitHub Issues adapter authors |
