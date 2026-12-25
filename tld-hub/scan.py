@@ -1,7 +1,8 @@
 # Reads lane transcripts for /tld-hub. They pass 50 MB, so a tick reads only the bytes added
 # since the last one.
 #   scan.py --find <cwd> <title>              the transcript whose title this is
-#   scan.py <transcript> <offset> <pattern>   what is new since that byte
+#   scan.py <transcript> <offset> <pattern>   what is new since that byte; the END line is the
+#                                             offset to give the next read
 #   scan.py --method <transcript> <KEY>       the skill calls that built this ticket (whole file)
 import sys, json, re, os, glob
 if sys.argv[1] == '--find':                      # scan.py --find <cwd> <title>
@@ -23,9 +24,10 @@ if sys.argv[1] == '--method':                    # scan.py --method <path> <KEY>
                     print(i['skill'], key)
     sys.exit()
 path, offset, pattern = sys.argv[1], int(sys.argv[2]), sys.argv[3]
-with open(path, 'rb') as fh:
-    fh.seek(offset); raw = fh.read()
-lines = raw.split(b'\n')[1:] if offset else raw.split(b'\n')   # drop a partial first line
+with open(path, 'rb') as fh:                     # from one byte earlier: a line that starts at the
+    fh.seek(max(offset - 1, 0)); raw = fh.read() # offset is kept, a line cut by it is dropped
+end = max(offset - 1, 0) + raw.rfind(b'\n') + 1 if b'\n' in raw else offset   # after the last whole line
+lines = raw.split(b'\n')[1:] if offset else raw.split(b'\n')
 last_text = last_user = None
 for l in lines:
     try: d = json.loads(l)
@@ -50,3 +52,4 @@ for l in lines:
             if re.search(pattern, cmd): print('SAFETY', ts, cmd[:300])
 print('LAST_TEXT', *(last_text or ('-', '')))
 print('LAST_USER', *(last_user or ('-', '')))
+print('END', end)
