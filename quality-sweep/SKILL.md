@@ -1,11 +1,10 @@
 ---
 name: quality-sweep
 description: |
-  Recurring multi-agent quality sweep of a codebase, one lens per run (bugs, silent failures,
-  performance, contracts, copy, accessibility, dependencies, backlog). Finders find, refuters
-  refute, survivors are filed. Use when the user says "quality-sweep", "run the bug hunt", "sweep
-  the codebase", or names a lens. Read-only on code; writes tickets, the run record and its findings
-  file.
+  Sweep a codebase for bugs and quality problems, one lens per run (bugs, silent failures,
+  performance, contracts, copy, accessibility, dependencies, backlog): finders find, refuters refute,
+  survivors become tickets. Use when the user says "quality-sweep", "run the bug hunt", "sweep the
+  codebase", or names a lens. Read-only on code.
 ---
 
 # Quality Sweep

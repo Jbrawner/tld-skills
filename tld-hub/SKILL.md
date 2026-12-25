@@ -1,16 +1,12 @@
 ---
 name: tld-hub
 description: |
-  Run the hub session that coordinates parallel lane sessions (each driving a /goal or a brief
-  through /tld-full-auto) until the wave is done: a background script watches
-  every lane and PR and wakes it only when one changes; it relays the user's own words, lands one PR at a time and merges it on green, moves
-  tickets after the merge, refills an emptied lane with decision-free backlog, and closes the
-  wave by handing on open work and archiving finished lanes. It coordinates and never does a
-  lane's dev work. Six modes: start, tick, relay, land, refill, close. Everything
-  project-specific comes from the repo's `.tld/hub.md` (docs/HUB_CONFIG.md). Use when the user
-  says "tld-hub", "run the hub", "be the hub", "hub the lanes", "watch the lanes", "babysit the
-  lanes overnight", "merge the lanes on green", "refill the lanes", "close the wave", or starts
-  a /loop over lane sessions.
+  Hub over parallel lane sessions until the wave is done: watches every lane and PR, relays the user's
+  own words, merges one PR at a time on green, moves tickets after the merge, refills an empty lane
+  and closes the wave. Never does a lane's dev work. Modes: start, tick, relay, land, refill, close.
+  Needs the repo's `.tld/hub.md`. Use when the user says "tld-hub", "run the hub", "be the hub", "hub
+  the lanes", "watch the lanes", "babysit the lanes overnight", "merge the lanes on green", "refill
+  the lanes", "close the wave", or starts a /loop over lane sessions.
 ---
 
 # TLD Hub

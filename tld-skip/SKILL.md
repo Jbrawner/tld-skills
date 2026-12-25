@@ -20,44 +20,15 @@ You are stepping away from the current ticket without completing it. Your job is
 
 ## Process
 
-### 1. Load project config
+### 1. Shared steps
 
-Read `.tld/campaign.md` from the current repo root.
-If the file does not exist, stop and output:
-  "No campaign found in this repo. Run /campaign-init to scaffold one."
-  Do not proceed. Do not attempt to resolve project config from any other source.
-Parse the four sections: Project, Test Commands, Stack, Commit format.
-If any required field in Project (Issue tracker, Project name, Team, Ticket prefix) is missing, stop and output:
-  "Campaign file is missing required Project field: {field}. Run /campaign-edit to fix."
-The tracker, team, prefix, and project name from this block are the only ones the skill uses for the rest of this run.
+Read `~/.claude/skills/docs/SHARED_STEPS.md` now, then do the parts in the table below, in order. Skip the read only when the file's full text is already in this conversation from an earlier phase; a summary that mentions it does not count. If it cannot be read, stop and say so: these parts keep the skill on the right ticket and the right database.
 
-**Tracker resolution:**
-
-This skill's ticket and milestone operations are written using neutral adapter names (`get_issue`, `save_issue`, `list_milestones`, and so on). Resolve every such operation against the tracker named in `.tld/campaign.md` → Project → Issue tracker:
-
-- **Jira** (default) — perform each operation per docs/JIRA.md (milestone = Story, ticket = Sub-task, order = rank, status by category, status changes via workflow transitions). docs/JIRA.md § Tool-name map is the 1:1 lookup.
-- **Linear** — call the Linear MCP tools directly; they match the adapter names used in this skill. Contract: docs/ADAPTERS.md.
-- **Any other tracker** — stop and output:
-    "Issue tracker '{tracker}' is not supported by the TLD skills. Supported: Jira, Linear. See LIMITATIONS.md."
-  Do not invent an adapter.
-
-### 2. Find the current In-Progress ticket
-
-**Case A0 — same-session setup context (check this first):** if THIS session already ran a formal `/tld-setup` whose output carries the active ticket (ID, AC, Files to Create/Modify) and nothing since indicates the ticket changed — `/tld-skip` has not run, no other ticket was set up or landed since, and the user has not said otherwise — use that in-conversation context as the current ticket and skip the tracker query below. A session without that context falls through to the cases below unchanged.
-
-Resolve "me" via the tracker's current-user call, then query the configured project for issues that are In Progress AND assigned to me (see docs/JIRA.md for Jira, docs/ADAPTERS.md for Linear).
-
-**Case A — exactly one In-Progress ticket assigned to me:** That is the current ticket. Load it for full description / AC / files / milestone.
-
-**Case B — zero In-Progress tickets assigned to me:** Stop and output:
-  "No In-Progress ticket found. Run /tld-setup to pick one up."
-Do not guess, do not walk milestones — that is /tld-setup's job.
-
-**Case C — two or more In-Progress tickets assigned to me:** Stop and call `AskUserQuestion` with one option per ticket (each option's label = ticket ID + title). Question text: "Multiple tickets are In Progress — pick the one to act on." Do not guess.
-
-If the tracker is unreachable at any step, stop and output:
-  "Cannot reach the issue tracker — aborting. No offline mode."
-Do not fall back to cached state; there is none.
+| Part | Here |
+|---|---|
+| 1. Load project config | As written |
+| 2. Tracker resolution | As written |
+| 3. Current ticket | As written: it is the ticket to skip |
 
 ### 3. Determine the skip-target status
 

@@ -1,7 +1,7 @@
 ---
 name: campaign-portless
 description: |
-  Give this repo or worktree a stable `<name>.localhost:1355` dev URL via portless. Use when the
+  Stable localhost URL for this repo or worktree, `<name>.localhost:1355`, via portless. Use when the
   user says "campaign-portless", "set up portless", "give this worktree a URL", "fix my localhost",
   "stable dev URL". Idempotent: installs and starts the proxy on first run, then only registers the
   alias and writes `.claude/launch.json`. Needs no campaign file.

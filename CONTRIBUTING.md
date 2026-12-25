@@ -36,6 +36,8 @@ Several blocks of prose appear verbatim across multiple skills because the same 
 2. Then update every SKILL.md that embeds the block to match exactly.
 3. A future CI linter will enforce this (deferred to v0.2). Until then, it's on the contributor.
 
+**A step that several skills run the same way is not a block at all.** It lives once in [docs/SHARED_STEPS.md](docs/SHARED_STEPS.md): project config, tracker, current ticket, test command, local DB safety check, changed files. A skill points at it and names the parts it needs, so one ticket reads those steps once instead of once per phase. The check script fails a skill that pastes its own copy, names a part that does not exist, or runs tests without the Database guard line.
+
 Do NOT edit a block in a single SKILL.md and leave the others stale. Do NOT introduce a local variant with slightly different wording — if a skill needs a context-specific addition, add it as a separate paragraph below the canonical block, not a replacement.
 
 ---
@@ -48,9 +50,24 @@ Do NOT edit a block in a single SKILL.md and leave the others stale. Do NOT intr
 
 ## Canonical shared blocks
 
-The 13 canonical reusable blocks (6 shared blocks + 7 paste-blocks) have moved to **[STANDARDS.md](STANDARDS.md)**. The rules around editing them (the "no-drift rule" above) still apply — STANDARDS.md is now the source of truth that skill copies must match.
+The 11 canonical reusable blocks (6 shared blocks + 5 paste-blocks) have moved to **[STANDARDS.md](STANDARDS.md)**. The rules around editing them (the "no-drift rule" above) still apply — STANDARDS.md is now the source of truth that skill copies must match.
 
 For the canonical set of approval keywords every gate skill accepts, see [STANDARDS.md § Approval keyword set](STANDARDS.md#approval-keyword-set).
+
+---
+
+## How long a skill may be
+
+When a long session is compacted, Claude Code keeps only the start of each skill it used: about the first 20,000 characters, and about 100,000 characters across all of them, newest first. The oldest skill can be dropped completely. In a ticket run the oldest is `/tld-full-auto`, the one that holds the stop conditions.
+
+| Rule | Why |
+|---|---|
+| `/tld-full-auto` stays under 20,000 characters, rules and stop conditions first | The part that is kept must be the part that stops a bad run |
+| The six ticket skills and `/tld-align` stay under 100,000 characters together | Past that, `/tld-full-auto` is the one that is dropped |
+| Steps only some tickets need go in a file under `docs/`, read when needed | `docs/TICKET_PICTURES.md` is the example |
+| A description starts with what the skill does, in its first 28 characters | A long skill list is shortened to about that much for skills that are seldom used |
+
+The check script enforces the first two.
 
 ---
 
@@ -61,7 +78,7 @@ Four files, none of them skills and none of them shipped in the built plugin (`b
 | Script | What it does | How it runs |
 |---|---|---|
 | `build-plugin.sh` | Packages the skills into `dist/tld-plugin` | By hand, and by `/skills-release` |
-| `verify-block-alignment.py` | Fails if any embedded canonical block drifts from STANDARDS.md | By hand, before a PR |
+| `verify-block-alignment.py` | Fails if any embedded canonical block drifts from STANDARDS.md, a skill copies or misnames a shared step, or the ticket skills outgrow what a compaction keeps | By hand, before a PR |
 | `verify-build-plugin.py` | Checks `build-plugin.sh` against its mechanically-checkable AC | By hand |
 | `tld-loop.sh` | Ralph-style per-ticket autonomous loop — one fresh `claude -p` per ticket, each driven through `/tld-full-auto`, committed, then moved to the pre-merge status. `--pr` then pushes and opens the PR; `--merge` squash-merges on positively-confirmed green CI and marks the merged tickets Done | By hand, from a project repo's root; the landing flags are per-run permission |
 
@@ -199,7 +216,7 @@ Every TLD and campaign skill falls into exactly one category below. This matrix 
 
 `/tld-run-test` appears under "Writes ticket status" because its QA gate closes the current ticket out on approval (step 5a). If the user declines at that gate, the skill writes nothing.
 
-`/tld-recenter` is the only TLD skill that does NOT embed the canonical "Load project config" block. It operates purely on git state (`git status`, `git checkout`, `git pull --ff-only`, `git checkout -b`) and intentionally does not read `.tld/campaign.md` — there is no project config it needs. Every other skill in this matrix loads the campaign first.
+`/tld-recenter` is the only TLD skill that does NOT load the project config ([docs/SHARED_STEPS.md](docs/SHARED_STEPS.md) part 1). It operates purely on git state (`git status`, `git checkout`, `git pull --ff-only`, `git checkout -b`) and intentionally does not read `.tld/campaign.md` — there is no project config it needs. Every other skill in this matrix loads the campaign first.
 
 ### Error handling: tracker unreachable
 

@@ -36,7 +36,7 @@ This skill's ticket and milestone operations are written using neutral adapter n
 
 ### 1. Identify what changed
 
-Run `git diff --name-only` and `git diff --name-only --cached` to get the list of modified/new files. Also check the active ticket context from the conversation for the expected file list.
+List the ticket's changed files with the command in `~/.claude/skills/docs/SHARED_STEPS.md` part 6, and read each new file (`??`) in full: `git diff` does not show it. Also check the active ticket context from the conversation for the expected file list.
 
 **If the conversation lacks current-ticket context** (no ticket ID known, no description, no "Files to Create/Modify" list), fall back to the tracker. Resolve "me" via the tracker's current-user call, then query the configured project for issues that are In Progress AND assigned to me:
 

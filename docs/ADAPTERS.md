@@ -193,7 +193,7 @@ Creates a new issue or updates an existing one.
 
 Returns the identity of the user the connector is authenticated as. Needed so "the current ticket" resolves to the ticket assigned to *this* person rather than anyone on the team — the multi-person concurrency fix. On a single-developer Linear setup this is the only assignee, so the scoping is behavior-preserving.
 
-**Used by:** the "Require current ticket" and "Resolve next ticket" logic in every state-touching skill (via the canonical blocks), to pass an `assignee` filter to `list_issues` and to decide whether an In-Progress ticket is "mine" or "claimed by someone else."
+**Used by:** the "Require current ticket" and "Resolve next ticket" logic in every state-touching skill (docs/SHARED_STEPS.md part 3), to pass an `assignee` filter to `list_issues` and to decide whether an In-Progress ticket is "mine" or "claimed by someone else."
 
 #### Parameters the skills pass
 

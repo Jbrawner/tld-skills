@@ -1,13 +1,11 @@
 ---
 name: release-qa
 description: |
-  Walk every user-facing flow of a product, happy and failure paths, per role, on the server you
-  name (local, staging, demo, prod, as the repo's `docs/release-qa/` contract lists them) against
-  the code a release tag will point at: the repo's automated walk first, then Claude in the
-  browser for the rows it leaves. Records a run file and the walk mark the next tag needs, files
-  tickets for real defects, ends with a verdict. Never pushes a tag. Use when the user says
-  "release qa", "run the release walk", "qa the release", "walk staging", or before cutting a
-  release tag.
+  Release walk on the server you name (local, staging, demo, prod): every user-facing flow, happy and
+  failure paths, per role, by the repo's automated walk first and then Claude in the browser. Records
+  the run and the walk mark the next tag needs, files tickets for real defects, ends with a verdict.
+  Use when the user says "release qa", "run the release walk", "qa the release", "walk staging", or
+  before cutting a release tag. Needs `docs/release-qa/`. Never pushes a tag.
 ---
 
 # Release QA
@@ -101,7 +99,7 @@ only as a signed-in user of the product, through the browser or the walk the con
 never through a CLI, a service key or a dashboard. Write "Database: none touched (remote
 server, reached through the product only)" and go to step 3.
 
-This mirrors STANDARDS.md § Local DB safety check, with the contract's `Database` key as the
+This mirrors docs/SHARED_STEPS.md § Local DB safety check, with the contract's `Database` key as the
 source of truth instead of `.tld/campaign.md`.
 
 Work out which database the app will reach, without opening any file that is a link. The app

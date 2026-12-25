@@ -3,11 +3,16 @@
 
 For each canonical block in STANDARDS.md, this script:
   1. Extracts the canonical body.
-  2. Walks every */SKILL.md in the repo.
+  2. Walks every */SKILL.md in the repo, and docs/SHARED_STEPS.md.
   3. If a file embeds the block (detected by a unique fingerprint substring),
      verifies the canonical body appears verbatim (byte-for-byte) in that file.
 
 Also enforces:
+  - docs/SHARED_STEPS.md has the six parts skills name, and a skill whose parts
+    table names the Local DB safety check also carries the Database guard.
+  - No SKILL.md carries its own copy of a step that lives in SHARED_STEPS.md.
+  - The ticket skills fit in what Claude Code keeps after a compaction.
+  - No SKILL.md lists a ticket's changes with a bare `git diff`, which misses new files.
   - No SKILL.md contains the OLD header `**Step completion check:**` or
     `### Step completion check`.
   - No SKILL.md contains the old playbook-step language strings
@@ -38,28 +43,20 @@ BLOCKS: list[tuple[str, str]] = [
     ("Manual-QA classification (verify-time)", "Manual-QA classification (verify-time)"),
     ("Approval keyword set", "### Approval keyword set"),
     (
-        "Load project config",
-        "If any required field in Project (Issue tracker, Project name, Team, Ticket prefix) is missing, stop and output",
+        "Shared steps pointer",
+        "Read `~/.claude/skills/docs/SHARED_STEPS.md`",
+    ),
+    (
+        "Database guard",
+        "**Database guard.**",
     ),
     (
         "Tracker resolution",
         "Do not invent an adapter.",
     ),
     (
-        "Require current ticket (strict)",
-        "No In-Progress ticket found. Run /tld-setup to pick one up.\"",
-    ),
-    (
-        "Local DB safety check",
-        "local-DB safety check",
-    ),
-    (
         "Docs or code ticket",
         "**Decide whether this is a docs ticket or a code ticket.**",
-    ),
-    (
-        "Affected tests only",
-        "**Run only the affected tests.**",
     ),
     (
         "Required workspace labels",
@@ -72,6 +69,16 @@ BANNED_GLOBAL = [
     "### Step completion check",
 ]
 
+# `git diff --name-only` with no commit range misses brand-new files, so a ticket
+# that only adds files looked like a ticket with no work and skipped its tests.
+# The list comes from docs/SHARED_STEPS.md part 6 instead.
+BANNED_FILE_LISTS = [
+    "git diff --name-only`",
+    "git diff --name-only --cached",
+    "git diff --cached --name-only",
+    "`git diff` and `git diff --cached` show no uncommitted changes",
+]
+
 BANNED_IN_MILESTONE_CHECK_CONTEXT = [
     "docs/EXECUTION_PLAYBOOK.md",
     "playbook step",
@@ -79,6 +86,92 @@ BANNED_IN_MILESTONE_CHECK_CONTEXT = [
 ]
 
 MILESTONE_CHECK_FINGERPRINT = "Milestone completion check"
+
+SHARED_STEPS = REPO_ROOT / "docs" / "SHARED_STEPS.md"
+
+# Part name -> a sentence that only the part's own text contains. A SKILL.md that
+# holds the sentence has pasted the step instead of pointing at the shared file.
+SHARED_PARTS: dict[str, str] = {
+    "1. Load project config": "If any required field in Project (Issue tracker, Project name, Team, Ticket prefix) is missing, stop and output",
+    "2. Tracker resolution": "Do not invent an adapter.",
+    "3. Current ticket": "**Case B — zero In-Progress tickets assigned to me:**",
+    "4. Test command": "Pick the command from campaign Test Commands:",
+    "5. Local DB safety check": "**Run the local-DB safety check before any test command",
+    "6. Changed files": "grep -vxFf",
+}
+# Skills that need only the tracker embed that one block (see STANDARDS.md).
+EMBEDDABLE_PARTS = {"2. Tracker resolution"}
+DB_PART = "5. Local DB safety check"
+
+# What Claude Code keeps after it compacts a session: the first ~5,000 tokens of
+# each skill and ~25,000 in all, newest first, counted at 4 characters a token.
+# See CONTRIBUTING.md § How long a skill may be.
+KEPT_PER_SKILL = 20_000
+KEPT_IN_ALL = 100_000
+TICKET_SKILLS = [
+    "tld-full-auto",
+    "tld-setup",
+    "tld-write-tests",
+    "tld-build",
+    "tld-audit",
+    "tld-run-test",
+    "tld-align",
+]
+
+
+def check_sizes() -> tuple[list[str], str]:
+    """Return failures and a one-line summary of the ticket skills' sizes."""
+    kept = {}
+    for name in TICKET_SKILLS:
+        text = (REPO_ROOT / name / "SKILL.md").read_text(encoding="utf-8")
+        body = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S)
+        kept[name] = len(body)
+    total = sum(min(n, KEPT_PER_SKILL) for n in kept.values())
+    out = []
+    if kept["tld-full-auto"] > KEPT_PER_SKILL:
+        out.append(
+            f"tld-full-auto is {kept['tld-full-auto']:,} characters; "
+            f"past {KEPT_PER_SKILL:,} its ending is lost in a compaction"
+        )
+    if total > KEPT_IN_ALL:
+        out.append(
+            f"the ticket skills are {total:,} characters together; "
+            f"past {KEPT_IN_ALL:,} a compaction drops tld-full-auto"
+        )
+    line = (
+        f"  Ticket skills: {total:,} of {KEPT_IN_ALL:,} characters; "
+        f"tld-full-auto {kept['tld-full-auto']:,} of {KEPT_PER_SKILL:,}"
+    )
+    return out, line
+
+
+def check_shared_steps(skill_files: list[Path]) -> list[str]:
+    """Return a failure for every way a skill and docs/SHARED_STEPS.md disagree."""
+    if not SHARED_STEPS.exists():
+        return ["docs/SHARED_STEPS.md is missing"]
+    shared = SHARED_STEPS.read_text(encoding="utf-8")
+    out = []
+    for part, sentence in SHARED_PARTS.items():
+        if f"\n## {part}\n" not in shared:
+            out.append(f"docs/SHARED_STEPS.md has no part '## {part}'")
+        if sentence not in shared:
+            out.append(f"docs/SHARED_STEPS.md part '{part}' lost its text: '{sentence}'")
+    for sf in skill_files:
+        text = sf.read_text(encoding="utf-8")
+        rel = sf.relative_to(REPO_ROOT)
+        points = "docs/SHARED_STEPS.md` now, then do the parts" in text
+        named = re.findall(r"^\| (\d\. [^|]+?) \|", text, re.M) if points else []
+        for part in named:
+            if part not in SHARED_PARTS:
+                out.append(f"{rel} names a part that does not exist: '{part}'")
+        if points and not named:
+            out.append(f"{rel} points at the shared steps but names no part")
+        if DB_PART in named and "**Database guard.**" not in text:
+            out.append(f"{rel} uses the Local DB safety check without the Database guard")
+        for part, sentence in SHARED_PARTS.items():
+            if part not in EMBEDDABLE_PARTS and sentence in text:
+                out.append(f"{rel} has its own copy of '{part}'; point at docs/SHARED_STEPS.md")
+    return out
 
 
 def extract_canonical_body(text: str, heading: str) -> str:
@@ -179,11 +272,12 @@ def main() -> int:
     summary: list[str] = []
     drift_failures: list[str] = []
 
+    embed_files = skill_files + ([SHARED_STEPS] if SHARED_STEPS.exists() else [])
     for heading, fingerprint in BLOCKS:
         body = canonical[heading]
         embeds = 0
         diffs = 0
-        for sf in skill_files:
+        for sf in embed_files:
             text = sf.read_text(encoding="utf-8")
             if fingerprint not in text:
                 continue
@@ -204,6 +298,12 @@ def main() -> int:
                 banned_failures.append(
                     f"BANNED HEADER: {rel} contains '{banned}'"
                 )
+        for banned in BANNED_FILE_LISTS:
+            if banned in text:
+                banned_failures.append(
+                    f"MISSES NEW FILES: {rel} lists changes with '{banned.strip('`')}'; "
+                    "use docs/SHARED_STEPS.md part 6"
+                )
         if MILESTONE_CHECK_FINGERPRINT in text:
             for banned in BANNED_IN_MILESTONE_CHECK_CONTEXT:
                 if banned in text:
@@ -212,12 +312,17 @@ def main() -> int:
                         "(old playbook-step language inside milestone-check context)"
                     )
 
+    shared_failures = check_shared_steps(skill_files)
+    size_failures, size_line = check_sizes()
+
     print("Canonical block alignment verification")
     print("=" * 50)
     print(f"  ({len(skill_files)} SKILL.md files scanned.)")
     print()
     for line in summary:
         print(line)
+    print()
+    print(size_line)
     print()
     if drift_failures:
         print("DRIFT FAILURES:")
@@ -229,10 +334,22 @@ def main() -> int:
         for f in banned_failures:
             print(f"  {f}")
         print()
-    if drift_failures or banned_failures:
+    if shared_failures:
+        print("SHARED-STEPS FAILURES:")
+        for f in shared_failures:
+            print(f"  {f}")
+        print()
+    if size_failures:
+        print("SIZE FAILURES:")
+        for f in size_failures:
+            print(f"  {f}")
+        print()
+    if drift_failures or banned_failures or shared_failures or size_failures:
         print(
             f"FAIL: {len(drift_failures)} drift(s), "
-            f"{len(banned_failures)} banned string(s)"
+            f"{len(banned_failures)} banned string(s), "
+            f"{len(shared_failures)} shared-steps problem(s), "
+            f"{len(size_failures)} size problem(s)"
         )
         return 1
     print("PASS: every embedded copy is byte-identical to STANDARDS.md canonical")

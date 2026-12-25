@@ -2,6 +2,8 @@
 
 Reusable text blocks that appear verbatim across multiple SKILL.md files. If you change a block here, run `scripts/verify-block-alignment.py` and update every embed it flags. The verification script reads this file as the source of truth.
 
+**Steps that several skills run the same way live in one place instead:** [docs/SHARED_STEPS.md](docs/SHARED_STEPS.md) holds loading the project config, finding the current ticket, picking the test command, the affected-tests rule, the local DB safety check and the list of files a ticket changed. A skill reads that file once per conversation, so there is one copy to edit and nothing to keep in step. Add a step there, not here, when a skill would only need to read it once.
+
 For the rules around editing these blocks (the "no-drift rule"), see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 **Variant naming:** When a block has more than one valid version (e.g., a setup-time and a verify-time form), the variant name is part of the heading itself — e.g., `### Manual-QA classification (setup-time)` and `### Manual-QA classification (verify-time)`. Skill embeds must use the exact heading they intend to follow. The verifier matches embed → canonical by heading text, so a wrong-variant paste shows up as "no canonical block found matching this heading."
@@ -60,13 +62,13 @@ Evaluate `/tld-build` first, then `/tld-write-tests`. If no flip rule matches, t
 
 ### Manual-QA classification (verify-time)
 
-**When to use:** Verify-time skills (`/tld-run-test`) classifying a ticket *after* implementation, where the absence of uncommitted changes is itself a strong signal. Adds a 4th git-diff bullet to the setup-time form.
+**When to use:** Verify-time skills (`/tld-run-test`) classifying a ticket *after* implementation, where a ticket with no changed files is itself a strong signal. Adds a 4th bullet on the changed files to the setup-time form.
 
 **Manual-QA ticket** — classify as this if ANY of:
 - Ticket description or notes contain "manual QA", "no code changes", "walk through", "validate end-to-end", "manual verification"
 - "Files to Create/Modify" is "None", empty, or missing from the ticket
 - All AC items describe user actions (e.g., "Navigate to...", "Click...", "Verify that...", "Run seed then check...")
-- `git diff` and `git diff --cached` show no uncommitted changes
+- The ticket has no changed files, new files included (docs/SHARED_STEPS.md part 6)
 
 **Code ticket** — everything else (the default).
 
@@ -99,26 +101,25 @@ Silence, questions, partial responses, and off-list words are not approval.
 
 ## Canonical paste-blocks
 
-### Canonical paste-block: Load project config
+### Canonical paste-block: Shared steps pointer
 
-**When to use:** Every skill that touches project state opens with this block verbatim. The hard-stop on missing fields is intentional — skills that *display or repair* the campaign file (`/campaign-edit`) handle missing fields differently and embed only the opener (no fingerprint match against this block).
-
-Every skill that touches project state opens with this block verbatim. It lives here so all copies stay byte-identical.
+**When to use:** The first step of every skill that uses [docs/SHARED_STEPS.md](docs/SHARED_STEPS.md). Follow it with a table naming the parts this skill needs and what differs here. The read is skipped only when the full text is in the conversation, because a compaction can remove it.
 
 ```
-Read `.tld/campaign.md` from the current repo root.
-If the file does not exist, stop and output:
-  "No campaign found in this repo. Run /campaign-init to scaffold one."
-  Do not proceed. Do not attempt to resolve project config from any other source.
-Parse the four sections: Project, Test Commands, Stack, Commit format.
-If any required field in Project (Issue tracker, Project name, Team, Ticket prefix) is missing, stop and output:
-  "Campaign file is missing required Project field: {field}. Run /campaign-edit to fix."
-The tracker, team, prefix, and project name from this block are the only ones the skill uses for the rest of this run.
+Read `~/.claude/skills/docs/SHARED_STEPS.md` now, then do the parts in the table below, in order. Skip the read only when the file's full text is already in this conversation from an earlier phase; a summary that mentions it does not count. If it cannot be read, stop and say so: these parts keep the skill on the right ticket and the right database.
+```
+
+### Canonical paste-block: Database guard
+
+**When to use:** Every skill that runs tests or database commands and gets the Local DB safety check from [docs/SHARED_STEPS.md](docs/SHARED_STEPS.md). Embed it right after the parts table, so the hard stop is in the skill itself even when the file was not read.
+
+```
+**Database guard.** Run no test and no database command until the Local DB safety check (part 5) has passed for this run of the skill. A database that is not on `127.0.0.1` or `localhost`, or that `Stack.Database` in `.tld/campaign.md` does not name, is a HARD ABORT: run nothing and stop.
 ```
 
 ### Canonical paste-block: Tracker resolution
 
-**When to use:** Every skill that reads or writes ticket or milestone state embeds this block verbatim immediately after Load project config. It routes the skill's tracker operations to the right adapter and hard-stops on unsupported trackers. Skills that only touch the local campaign file (`/campaign-portless`, `/campaign-edit`, `/tld-recenter`, `/skills-release`) do not embed it.
+**When to use:** [docs/SHARED_STEPS.md](docs/SHARED_STEPS.md) part 2 holds this block for the skills that read that file. A skill that needs only the tracker (`/tld-audit`, `/tld-ticket` and the recurring audits) embeds it verbatim instead. It routes the skill's tracker operations to the right adapter and hard-stops on unsupported trackers. Skills that only touch the local campaign file (`/campaign-portless`, `/campaign-edit`, `/tld-recenter`, `/skills-release`) do not embed it.
 
 ```
 This skill's ticket and milestone operations are written using neutral adapter names (`get_issue`, `save_issue`, `list_milestones`, and so on). Resolve every such operation against the tracker named in `.tld/campaign.md` → Project → Issue tracker:
@@ -128,28 +129,6 @@ This skill's ticket and milestone operations are written using neutral adapter n
 - **Any other tracker** — stop and output:
     "Issue tracker '{tracker}' is not supported by the TLD skills. Supported: Jira, Linear. See LIMITATIONS.md."
   Do not invent an adapter.
-```
-
-### Canonical paste-block: Require current ticket (strict)
-
-**When to use:** Action-mode skills (`/tld-align`, `/tld-build`, `/tld-commit`, `/tld-pr`, `/tld-run-test`, `/tld-skip`, `/tld-write-tests`, `/tld-docs`) that should refuse to auto-discover. Zero In-Progress = STOP and tell the user to run `/tld-setup`, the one skill that picks a ticket.
-
-```
-**Case A0 — same-session setup context (check this first):** if THIS session already ran a formal `/tld-setup` whose output carries the active ticket (ID, AC, Files to Create/Modify) and nothing since indicates the ticket changed — `/tld-skip` has not run, no other ticket was set up or landed since, and the user has not said otherwise — use that in-conversation context as the current ticket and skip the tracker query below. A session without that context falls through to the cases below unchanged.
-
-Resolve "me" via the tracker's current-user call, then query the configured project for issues that are In Progress AND assigned to me (see docs/JIRA.md for Jira, docs/ADAPTERS.md for Linear).
-
-**Case A — exactly one In-Progress ticket assigned to me:** That is the current ticket. Load it for full description / AC / files / milestone.
-
-**Case B — zero In-Progress tickets assigned to me:** Stop and output:
-  "No In-Progress ticket found. Run /tld-setup to pick one up."
-Do not guess, do not walk milestones — that is /tld-setup's job.
-
-**Case C — two or more In-Progress tickets assigned to me:** Stop and call `AskUserQuestion` with one option per ticket (each option's label = ticket ID + title). Question text: "Multiple tickets are In Progress — pick the one to act on." Do not guess.
-
-If the tracker is unreachable at any step, stop and output:
-  "Cannot reach the issue tracker — aborting. No offline mode."
-Do not fall back to cached state; there is none.
 ```
 
 ### Canonical paste-block: Docs or code ticket
@@ -167,20 +146,6 @@ Do not fall back to cached state; there is none.
 **Code ticket** — everything else, any ticket that names no files, and any ticket where you are not sure.
 ```
 
-### Canonical paste-block: Affected tests only
-
-**When to use:** Per-ticket skills that run tests (`/tld-build`, `/tld-align`, `/tld-run-test`, `/tld-commit`). Embed verbatim right after the skill resolves its test command. `/tld-pr` and `/tld-gate` do not embed it: they own the one whole run.
-
-```
-**Run only the affected tests.** The whole suite runs once, before the PR (`/tld-gate` or `/tld-pr`), not on every ticket.
-
-1. **Find them.** The test files this ticket adds or changes, plus every test file that imports or names a changed file (`git grep -lF '<name>' -- '*.test.*' '*.spec.*'`; Vitest's `related` and Jest's `--findRelatedTests` follow imports for you).
-2. **Narrow the resolved command to those files.** Keep its prefix (`. <file> &&`), its build step and its worker limit, and pass the paths to the test runner.
-3. **Run the whole resolved command instead** when the change touches a migration, code many features share (a hook, a helper, a common component), test setup, config or a dependency; when step 1 finds nothing; or when the runner cannot take file paths.
-
-A docs ticket runs the tests `/tld-docs` step 4 finds, and no others. In the output, say which tests ran: "affected tests, {n} files" or "whole suite, because {reason}".
-```
-
 ### Canonical paste-block: Required workspace labels
 
 **When to use:** Skills that read or create the seven required workspace labels (`/campaign-init`'s bootstrap step). Embed the table verbatim — it is the source of truth for label names, hex colors, and descriptions. The label list is referenced by name elsewhere (recommendation hints) so any rename requires updating every reader at the same time. **On the Jira path the color and description columns do not apply** (Jira labels are bare strings) and there is no create step — labels exist implicitly when first used, so the bootstrap is a no-op. See docs/JIRA.md. The seven label *names* are identical on both trackers.
@@ -196,39 +161,3 @@ A docs ticket runs the tests `/tld-docs` step 4 finds, and no others. In the out
 | `effort:high` | `#EB5757` | Recommended reasoning effort: high. Architectural design, pattern-setting work, contracts. |
 | `no-tests` | `#6B7280` | Ticket has no automatable test harness. `/tld-full-auto` skips the RED phase and verifies as a regression gate instead; `/tld-setup` recommends `/tld-build`. `build-only` is accepted as a synonym by every skill that reads this label, but `no-tests` is the one the bootstrap creates. |
 ```
-
-### Canonical paste-block: Local DB safety check
-
-**When to use:** Every skill that runs test commands or destructive database operations embeds this block verbatim after Load project config (and, where relevant, after Resolve current ticket / Resolve test command).
-
-Every skill that runs test commands or destructive database operations embeds this block verbatim after Load project config (and, where relevant, after Resolve current ticket / Resolve test command). It aborts the skill if the configured database URL is not a loopback address. The block body must be byte-identical across every embedder — if you change the wording here, update every SKILL.md that embeds it.
-
-````
-**Run the local-DB safety check before any test command or destructive database operation.**
-
-Read `Stack.Database` from `.tld/campaign.md`. It names every local database this project may use, one or more, each by address and, where two projects can share a port, by container (e.g. `Supabase local at 127.0.0.1:54321 (container supabase_db_abc); stack 2 at 127.0.0.1:54621 (container supabase_db_abc_2)`). A lane picks one of them with the prefix its test commands carry.
-
-Work out which database the commands will reach, without opening any file that is a link:
-1. **The command prefix.** If a test command begins by sourcing a file (`. <file> &&` or `source <file> &&`), run that prefix in the same command and print the host and port of each database variable it sets, never a key, token or password: `. <file> && env | grep -E '^(SUPABASE_URL|VITE_SUPABASE_URL|DATABASE_URL|SUPABASE_PROJECT_ID|SUPABASE_DB_PORT)=' | sed -E 's#//[^@/]*@#//#'`, or the equivalent for this project's stack. What the prefix sets wins over any file.
-2. **The env files.** Where the prefix sets nothing, the tools read the repo's env files (`.env*`, the platform config). `ls -la` each file's folder to see which are links. A real file: read its database URL lines only. A link into another checkout: leave it closed; the checkout hook that made it refuses a file naming a remote host, so the link counts as local and stands for the first database `Stack.Database` names.
-3. **The container.** If `Stack.Database` names a container for that database, confirm with `docker ps --format '{{.Names}} {{.Ports}}'` that this container owns its port; two projects can share a port, and only the container name tells them apart.
-
-If the database found names a host that is not `127.0.0.1` or `localhost`, or is one `Stack.Database` does not name, **HARD ABORT immediately**:
-
-```
-🛑 ABORT: [Non-local database detected | Database not named by Stack.Database]
-
-Found: [host:port, and the container that owns the port]
-Set by: [the prefix file, env file or config that set it]
-Campaign Stack.Database: [value from campaign.md]
-
-This skill runs tests or destructive operations against the database.
-Refusing to proceed against a database the campaign does not name as local.
-
-Fix: point the commands at a database Stack.Database names. If this one is local and meant to be used, add it to Stack.Database first.
-```
-
-Do not proceed. Do not run any tests. Do not run any commands. Stop completely.
-
-Otherwise say in one line which named database the commands reach and what set it, e.g. `Database: stack 2 at 127.0.0.1:54621 (supabase_db_abc_2), set by .tld/lane-2-env.sh`.
-````

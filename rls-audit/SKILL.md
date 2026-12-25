@@ -1,11 +1,10 @@
 ---
 name: rls-audit
 description: |
-  Recurring row-level-security check for Postgres/Supabase, read-only against the LOCAL database:
-  tables without RLS, DEFINER functions without a pinned search_path, write policies without WITH
-  CHECK, unguarded RPCs. Files a ticket per confirmed new finding. Use when the user says
-  "rls-audit", "check RLS", "did we break any RLS", "security posture check". Writes only tickets
-  and the baseline.
+  Check row-level security on Postgres/Supabase, read-only and against the LOCAL database: tables
+  without RLS, DEFINER functions without a pinned search_path, write policies without WITH CHECK,
+  unguarded RPCs. Recurring; files a ticket per confirmed new finding. Use when the user says
+  "rls-audit", "check RLS", "did we break any RLS", "security posture check".
 ---
 
 # RLS Audit

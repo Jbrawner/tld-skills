@@ -1,17 +1,11 @@
 ---
 name: lane-map
 description: |
-  Draw what every local lane on this Mac is doing as one page, the Lane Map artifact, and
-  republish it at the same link each run. A lane is one local Supabase stack, named by its port
-  range, from any product: a repo's lane registry (`.tld/stacks.md`), a repo's own
-  `supabase/config.toml`, or a stack running in Docker that no repo defines. Per lane: who
-  holds it, what it is doing, what dev servers and test runs point at it. Also Docker memory
-  against the limit across every product, ports in use, servers outside any lane, the sessions
-  active today that hold none, and a filter per product. The page's Refresh button re-reads the
-  Mac through the skill's local MCP server when the page is open in the Claude desktop app. Use
-  when the user says "lane-map", "lane map", "what is each lane doing", "which lane is doing
-  what", "what's running where", "refresh the lane map". Read-only: it never claims, frees,
-  stops or resets a stack.
+  Map of every local lane on this Mac, as one page at one fixed link: who holds each local Supabase
+  stack, what it is doing, which dev servers and test runs point at it, plus Docker memory, ports in
+  use and sessions that hold no lane. Use when the user says "lane-map", "lane map", "what is each
+  lane doing", "which lane is doing what", "what's running where", "refresh the lane map". Read-only:
+  never claims, frees, stops or resets a stack.
 ---
 
 # Lane Map

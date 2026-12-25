@@ -1,11 +1,10 @@
 ---
 name: test-audit
 description: |
-  Recurring check for tests that cannot fail or never run, for JS and TS projects: no assertion,
-  assertions behind conditionals, tautologies, uncollected test files, CI test jobs switched off,
-  a screen every outcome shows, a pinned external URL, a flow never followed back into the app.
-  Files a ticket per confirmed new finding. Use when the user says "test-audit", "audit the tests",
-  "which tests cannot fail", "are our tests real". Read-only; writes only tickets and its baseline.
+  Find tests that cannot fail or never run, in JS and TS projects: no assertion, tautologies, files
+  nothing collects, CI jobs switched off, a flow never followed back into the app. Recurring; files a
+  ticket per confirmed new finding. Use when the user says "test-audit", "audit the tests", "which
+  tests cannot fail", "are our tests real". Read-only on code.
 ---
 
 # Test Audit

@@ -1,11 +1,10 @@
 ---
 name: skills-release
 description: |
-  Cut a tagged release of the tld-skills plugin by wrapping RELEASING.md (bump CHANGELOG, PR the
-  bump, merge, `gh release create`) into one guided flow with a stop at each destructive step. Use
-  when the user says "skills-release", "release the skills", "publish the skills plugin". Not for a
-  product release: that follows the product repo's own release doc. Optional argument: patch, minor,
-  major or a version. Refuses on a dirty tree or off the default branch.
+  Release the skills repo (the tld-skills plugin) by its RELEASING.md, with a stop at each destructive
+  step. Use when the user says "skills-release", "release the skills", "publish the skills plugin". Not
+  for a product release: that follows the product repo's own release doc. Optional argument: patch,
+  minor, major or a version.
 ---
 
 # Skills Release

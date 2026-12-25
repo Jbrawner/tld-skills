@@ -11,7 +11,9 @@ build script:
      `name` and `version` fields.
   4. Cross-references in every copied skills/<name>/SKILL.md use the /tld:
      namespace — no bare `/tld-x` or `/campaign-x` slash commands remain.
-  5. Script is idempotent — running it twice yields byte-identical output.
+  5. docs/ ships as skills/docs/, and every docs file a SKILL.md reads by its
+     installed path is there.
+  6. Script is idempotent — running it twice yields byte-identical output.
 
 Exit 0 = pass. Exit 1 = fail.
 """
@@ -96,7 +98,7 @@ def main() -> int:
     if not (BUILD_SCRIPT.stat().st_mode & 0o111):
         failures.append("scripts/build-plugin.sh is not executable")
 
-    # AC 2 + 5 setup: run the script twice; capture snapshots.
+    # AC 2 + 6 setup: run the script twice; capture snapshots.
     try:
         subprocess.run(
             [str(BUILD_SCRIPT)],
@@ -169,7 +171,18 @@ def main() -> int:
                         f"{rel}:{line_no}: {label}: '{m.group(0)}'"
                     )
 
-    # AC 5: idempotent — second run yields identical output.
+    # AC 5: the docs that skills read while they run are in the plugin.
+    if skills_dir.exists():
+        for skill_md in sorted(skills_dir.rglob("SKILL.md")):
+            text = skill_md.read_text(encoding="utf-8")
+            rel = skill_md.relative_to(DIST_DIR)
+            if "~/.claude/skills/docs/" in text:
+                failures.append(f"{rel}: still points at ~/.claude/skills/docs/")
+            for name in re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/skills/docs/([\w.-]+)", text):
+                if not (skills_dir / "docs" / name).is_file():
+                    failures.append(f"{rel}: skills/docs/{name} is not in the plugin")
+
+    # AC 6: idempotent — second run yields identical output.
     try:
         subprocess.run(
             [str(BUILD_SCRIPT)],
