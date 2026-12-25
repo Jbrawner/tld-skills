@@ -9,7 +9,7 @@ build script:
      folder from the repo root).
   3. dist/tld-plugin/.claude-plugin/plugin.json is valid JSON with non-empty
      `name` and `version` fields.
-  4. Cross-references in every copied skills/<name>/SKILL.md use the /tld:
+  4. Cross-references in every .md file of a copied skill folder use the /tld:
      namespace — no bare `/tld-x` or `/campaign-x` slash commands remain.
   5. docs/ ships as skills/docs/, and every docs file a SKILL.md reads by its
      installed path is there.
@@ -159,9 +159,9 @@ def main() -> int:
                         f"(got {val!r})"
                     )
 
-    # AC 4: every copied SKILL.md uses /tld: namespace.
+    # AC 4: every .md file in a copied skill folder uses /tld: namespace.
     if skills_dir.exists():
-        for skill_md in sorted(skills_dir.rglob("SKILL.md")):
+        for skill_md in sorted(p for n in expected_skills for p in (skills_dir / n).glob("*.md")):
             text = skill_md.read_text(encoding="utf-8")
             rel = skill_md.relative_to(DIST_DIR)
             for pattern, label in FORBIDDEN_REF_PATTERNS:

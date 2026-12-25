@@ -88,7 +88,7 @@ write_plugin_json() {
 EOF
 }
 
-# Rewrite cross-references in a single SKILL.md in place.
+# Rewrite cross-references in a single .md file in place.
 # `/campaign-` first so its result (`/tld:campaign-`) is no longer a match for
 # the `/tld-` pattern.
 rewrite_refs() {
@@ -121,9 +121,10 @@ for entry in "${REPO_ROOT}"/*/; do
     [[ -f "${entry}SKILL.md" ]] || continue
 
     cp -R "$entry" "${DIST_DIR}/skills/${name}"
-    if [[ -f "${DIST_DIR}/skills/${name}/SKILL.md" ]]; then
-        rewrite_refs "${DIST_DIR}/skills/${name}/SKILL.md"
-    fi
+    # Every .md in the folder: a skill can read its own extra files while it runs.
+    for md in "${DIST_DIR}/skills/${name}"/*.md; do
+        rewrite_refs "$md"
+    done
     skill_count=$((skill_count + 1))
 done
 
