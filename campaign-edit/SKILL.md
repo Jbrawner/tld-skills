@@ -1,7 +1,7 @@
 ---
 name: campaign-edit
 description: |
-  Edit one field in this repo's `.tld/campaign.md`. Use when the user says "campaign-edit", "edit
+  Edit `.tld/campaign.md`, one field at a time. Use when the user says "campaign-edit", "edit
   campaign", "update campaign", "change field", "update project config". Preserves every section it
   is not editing byte-for-byte; schema in docs/CAMPAIGN_SCHEMA.md.
 ---

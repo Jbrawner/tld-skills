@@ -1,11 +1,10 @@
 ---
 name: docs-drift-audit
 description: |
-  Recurring documentation-versus-code drift check: broken paths and links, counts and versions the
-  code contradicts, retired routes still documented. Files a ticket per confirmed new finding,
-  skipping ones already ticketed. Use when the user says "docs-drift-audit", "docs drift", "doc
-  audit", "are the docs still true". Read-only on code and docs; writes only tickets and its own
-  baseline.
+  Find docs the code disproves: broken paths and links, wrong counts and versions, retired routes still
+  documented. Recurring; files a ticket per confirmed new finding, skipping ones already ticketed. Use
+  when the user says "docs-drift-audit", "docs drift", "doc audit", "are the docs still true".
+  Read-only on code and docs.
 ---
 
 # Docs Drift Audit

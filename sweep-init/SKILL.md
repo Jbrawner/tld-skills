@@ -1,11 +1,10 @@
 ---
 name: sweep-init
 description: |
-  Scaffold the recurring audits for a repo: pick which of /quality-sweep, /rls-audit, /test-audit
-  and /docs-drift-audit it wants, write each baseline, generate a scheduled-routine wrapper per
-  audit and lens, propose a schedule. Use when the user says "sweep-init", "set up the sweeps", "add
-  the audits to this repo". Registers schedules only after approval; never edits app code or files
-  tickets.
+  Set up recurring sweeps for a repo: pick from /quality-sweep, /rls-audit, /test-audit and
+  /docs-drift-audit, write each baseline and scheduled-routine wrapper, propose a schedule. Use when
+  the user says "sweep-init", "set up the sweeps", "add the audits to this repo". Registers schedules
+  only after approval; never edits app code or files tickets.
 ---
 
 # Sweep Init

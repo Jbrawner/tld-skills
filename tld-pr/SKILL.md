@@ -1,13 +1,11 @@
 ---
 name: tld-pr
 description: |
-  Land a standalone ticket, or a whole Story after its last ticket, as one PR: re-run the tests,
-  show exactly what will be committed, pushed and PR'd, HARD STOP for approval, then commit if
-  needed, move the ticket(s) to the pre-merge status, push the feature branch, open the PR, and stop
-  before the merge. Use when the user says "tld-pr", "make a PR", "open a PR", "land it", "push and
-  PR", typically after /tld-full-auto's verified checkpoint. A ticket with a visible change that
-  this run commits also gets its after screenshots and storyboard, uploaded to the ticket.
-  Refuses mid-Story (points to /tld-commit). Never merges, never marks Done, refuses the default branch, never force-pushes.
+  Push and open the PR for a standalone ticket, or for a whole Story after its last ticket: runs the
+  tests, shows exactly what will land, stops for approval, then commits if needed, pushes, opens the
+  PR and stops before the merge. Use when the user says "tld-pr", "make a PR", "open a PR", "land it",
+  "push and PR". Refuses mid-Story (use /tld-commit) and on the default branch. Never merges, never
+  marks Done, never force-pushes.
 ---
 
 # TLD PR
@@ -32,44 +30,19 @@ Trigger phrases: `tld-pr`, "make a PR", "open a PR", "land it", "land the ticket
 
 ## Process
 
-### 1. Load project config
+### 1. Shared steps
 
-Read `.tld/campaign.md` from the current repo root.
-If the file does not exist, stop and output:
-  "No campaign found in this repo. Run /campaign-init to scaffold one."
-  Do not proceed. Do not attempt to resolve project config from any other source.
-Parse the four sections: Project, Test Commands, Stack, Commit format.
-If any required field in Project (Issue tracker, Project name, Team, Ticket prefix) is missing, stop and output:
-  "Campaign file is missing required Project field: {field}. Run /campaign-edit to fix."
-The tracker, team, prefix, and project name from this block are the only ones the skill uses for the rest of this run.
+Read `~/.claude/skills/docs/SHARED_STEPS.md` now, then do the parts in the table below, in order. Skip the read only when the file's full text is already in this conversation from an earlier phase; a summary that mentions it does not count. If it cannot be read, stop and say so: these parts keep the skill on the right ticket and the right database.
 
-**Tracker resolution:**
+| Part | Here |
+|---|---|
+| 1. Load project config | As written |
+| 2. Tracker resolution | As written |
+| 3. Current ticket | As written |
+| 4. Test command | Resolve the command here; the table in step 6 decides what runs. The scope also counts every file this branch changes (`git diff --name-only origin/{default}...HEAD`, with `{default}` from step 3) |
+| 5. Local DB safety check | As written, before step 6 |
 
-This skill's ticket and milestone operations are written using neutral adapter names (`get_issue`, `save_issue`, `list_milestones`, and so on). Resolve every such operation against the tracker named in `.tld/campaign.md` → Project → Issue tracker:
-
-- **Jira** (default) — perform each operation per docs/JIRA.md (milestone = Story, ticket = Sub-task, order = rank, status by category, status changes via workflow transitions). docs/JIRA.md § Tool-name map is the 1:1 lookup.
-- **Linear** — call the Linear MCP tools directly; they match the adapter names used in this skill. Contract: docs/ADAPTERS.md.
-- **Any other tracker** — stop and output:
-    "Issue tracker '{tracker}' is not supported by the TLD skills. Supported: Jira, Linear. See LIMITATIONS.md."
-  Do not invent an adapter.
-
-### 2. Resolve current ticket
-
-**Case A0 — same-session setup context (check this first):** if THIS session already ran a formal `/tld-setup` whose output carries the active ticket (ID, AC, Files to Create/Modify) and nothing since indicates the ticket changed — `/tld-skip` has not run, no other ticket was set up or landed since, and the user has not said otherwise — use that in-conversation context as the current ticket and skip the tracker query below. A session without that context falls through to the cases below unchanged.
-
-Resolve "me" via the tracker's current-user call, then query the configured project for issues that are In Progress AND assigned to me (see docs/JIRA.md for Jira, docs/ADAPTERS.md for Linear).
-
-**Case A — exactly one In-Progress ticket assigned to me:** That is the current ticket. Load it for full description / AC / files / milestone.
-
-**Case B — zero In-Progress tickets assigned to me:** Stop and output:
-  "No In-Progress ticket found. Run /tld-setup to pick one up."
-Do not guess, do not walk milestones — that is /tld-setup's job.
-
-**Case C — two or more In-Progress tickets assigned to me:** Stop and call `AskUserQuestion` with one option per ticket (each option's label = ticket ID + title). Question text: "Multiple tickets are In Progress — pick the one to act on." Do not guess.
-
-If the tracker is unreachable at any step, stop and output:
-  "Cannot reach the issue tracker — aborting. No offline mode."
-Do not fall back to cached state; there is none.
+**Database guard.** Run no test and no database command until the Local DB safety check (part 5) has passed for this run of the skill. A database that is not on `127.0.0.1` or `localhost`, or that `Stack.Database` in `.tld/campaign.md` does not name, is a HARD ABORT: run nothing and stop.
 
 ### 2b. Story check: a Story lands as one PR
 
@@ -110,7 +83,7 @@ The usual cause of a conflict when the PR merges is that `{default}` shipped its
 
 ### 4. Identify what's already done
 
-- `git status --porcelain` and `git diff --name-only` — see what is uncommitted.
+- `git status --porcelain -uall` — see what is uncommitted, new files included. Shared steps part 6 tells the ticket's own files from the ones that were there before it.
 - `git log origin/{default}..HEAD --oneline` (or compare against the upstream) — see whether this ticket is already committed.
 - Record any pre-existing dirty paths that are NOT part of this ticket's "Files to Create/Modify" (and the configured `Changelog path`). These must never be staged. If a pre-existing dirty path overlaps the ticket's file scope so you cannot tell prior edits from this ticket's work, STOP and ask the user to resolve it.
 
@@ -120,69 +93,17 @@ Two cases:
 
 If there is neither uncommitted ticket work nor any unpushed commit, STOP: "Nothing to land — no uncommitted changes and nothing ahead of {default}."
 
-### 5. Local DB safety check
-
-**Run the local-DB safety check before any test command or destructive database operation.**
-
-Read `Stack.Database` from `.tld/campaign.md`. It names every local database this project may use, one or more, each by address and, where two projects can share a port, by container (e.g. `Supabase local at 127.0.0.1:54321 (container supabase_db_abc); stack 2 at 127.0.0.1:54621 (container supabase_db_abc_2)`). A lane picks one of them with the prefix its test commands carry.
-
-Work out which database the commands will reach, without opening any file that is a link:
-1. **The command prefix.** If a test command begins by sourcing a file (`. <file> &&` or `source <file> &&`), run that prefix in the same command and print the host and port of each database variable it sets, never a key, token or password: `. <file> && env | grep -E '^(SUPABASE_URL|VITE_SUPABASE_URL|DATABASE_URL|SUPABASE_PROJECT_ID|SUPABASE_DB_PORT)=' | sed -E 's#//[^@/]*@#//#'`, or the equivalent for this project's stack. What the prefix sets wins over any file.
-2. **The env files.** Where the prefix sets nothing, the tools read the repo's env files (`.env*`, the platform config). `ls -la` each file's folder to see which are links. A real file: read its database URL lines only. A link into another checkout: leave it closed; the checkout hook that made it refuses a file naming a remote host, so the link counts as local and stands for the first database `Stack.Database` names.
-3. **The container.** If `Stack.Database` names a container for that database, confirm with `docker ps --format '{{.Names}} {{.Ports}}'` that this container owns its port; two projects can share a port, and only the container name tells them apart.
-
-If the database found names a host that is not `127.0.0.1` or `localhost`, or is one `Stack.Database` does not name, **HARD ABORT immediately**:
-
-```
-🛑 ABORT: [Non-local database detected | Database not named by Stack.Database]
-
-Found: [host:port, and the container that owns the port]
-Set by: [the prefix file, env file or config that set it]
-Campaign Stack.Database: [value from campaign.md]
-
-This skill runs tests or destructive operations against the database.
-Refusing to proceed against a database the campaign does not name as local.
-
-Fix: point the commands at a database Stack.Database names. If this one is local and meant to be used, add it to Stack.Database first.
-```
-
-Do not proceed. Do not run any tests. Do not run any commands. Stop completely.
-
-Otherwise say in one line which named database the commands reach and what set it, e.g. `Database: stack 2 at 127.0.0.1:54621 (supabase_db_abc_2), set by .tld/lane-2-env.sh`.
-
 ### 6. Re-run tests
 
 Each ticket on this branch was verified with its affected tests only. This is the one whole run before the PR.
 
-**Resolve the test command:**
-
-Determine the affected directory scope:
-1. Collect the union of:
-   a. Files listed in the ticket's "Files to Create/Modify" section.
-   b. Uncommitted paths from `git diff --name-only` and `git diff --name-only --cached`, plus every file this branch changes (`git diff --name-only origin/{default}...HEAD`).
-2. Classify the scope against campaign Stack paths:
-   - All affected paths under `Stack.Backend directory` → backend-only.
-   - All affected paths under `Stack.Frontend directory` → frontend-only.
-   - All affected paths under `Stack.Landing directory` → landing-only.
-   - Mixed, neither, or empty → both/unsure.
-
-Pick the command from campaign Test Commands:
-  - backend-only → Backend command.
-  - frontend-only → Frontend command.
-  - landing-only → Landing command.
-  - both/unsure → Full command.
-
-If the chosen command is empty, fall back to the Full command.
-If the Full command is also empty, stop and output:
-  "No test command defined in .tld/campaign.md Test Commands. Run /campaign-edit to set one."
-
-**Then run, by the first row that fits:**
+**Run, by the first row that fits:**
 
 | The branch | What runs here |
 |---|---|
 | Only words change in it (every file is on `/tld-docs` step 2's list) | The tests `/tld-docs` step 4 finds for the branch's files, plus each CI job the repo runs for those paths. No whole suite. |
 | `/tld-gate` already passed every suite on this exact tree: nothing is uncommitted, and each suite has a `0` in `$(git rev-parse --git-dir)/tld-gate/$(git rev-parse HEAD^{tree})/` | Nothing. Report the gate's results. |
-| Step 3 recorded `{behind}` > 0 | The affected tests now (found the way `/tld-build` step 1b does). The whole resolved command runs after the rebase, step 9 item 4e, on the code that will be pushed. |
+| Step 3 recorded `{behind}` > 0 | The affected tests now (shared steps, part 4). The whole resolved command runs after the rebase, step 9 item 4e, on the code that will be pushed. |
 | Anything else | The whole resolved command, now. |
 
 Capture full output, and say in step 8 which row applied.

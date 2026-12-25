@@ -1,16 +1,11 @@
 ---
 name: tld-goal-handoff
 description: |
-  Compose the two copy-paste prompts for a manual TLD handoff, a /compact message and a /goal
-  message, each fenced with its own leading slash command. Use when the user says
-  "tld-goal-handoff", "goal handoff", "prep the handoff", "give me the compact and goal". By default
-  the goal drives every remaining Story and lands each through its own PR gate (gate, full suite,
-  push, PR, CI, squash-merge), carrying that push/PR/merge authorization in its own text. Keys
-  narrow the scope and are grouped by parent Story, so a Story's sub-tasks share one PR and only a
-  standalone ticket gets its own; a lone Sub-task key composes a single-ticket goal with no PR gate.
-  Asks each ticket's open questions first and writes the answers into the tickets, names the lane's
-  own stack in Safety, and verifies gh can actually merge before composing. Prints text only: no
-  hook, no auto-fire, no clipboard.
+  Write the /compact and /goal messages for a manual TLD handoff, ready to paste. By default the goal
+  drives every remaining Story and lands each through its own PR gate, with the push, PR and merge
+  authorization in its own text; ticket keys narrow the scope. Asks each ticket's open questions first
+  and checks gh can merge. Use when the user says "tld-goal-handoff", "goal handoff", "prep the
+  handoff", "give me the compact and goal". Prints text only.
 ---
 
 # TLD Goal Handoff — print the `/compact` and `/goal` prompts for manual paste
@@ -60,7 +55,7 @@ A question that surfaces at a Story gate stalls the run until the user is back; 
 - **Landing preflight (multi-Story only):** the composed goal merges, so prove the lane works now — `gh auth status` succeeds, and `gh repo view --json squashMergeAllowed,viewerPermission` shows squash allowed and permission ≥ write. Any failure → STOP with the exact remediation; do not compose a goal that dies at its first Story mark.
 - **Commit:** the campaign Commit `Pattern`; the `Co-Authored-By` trailer from Stack → Co-author (omit if blank).
 - **Jira transitions:** `listJiraIssueTransitions` on one unfinished Sub-task → capture the **cloudId**, the **done** transition id (target category `done`, NOT cancel), and the **pre-merge** transition id (target is the project's pre-merge status per [docs/DONE_MEANS_MERGED.md](../docs/DONE_MEANS_MERGED.md) — an `indeterminate`-category status named `In PR`/`In Review`/similar). Then the same call on one in-scope Story — Story workflows can differ, so capture the Story's done-transition **id** separately, and when the run has a standalone ticket, the same call on one of them for its done-transition id. Bake real values in. If the project has no pre-merge status, omit that clause from the landing step and the ticket simply stays In Progress until its Story merges — never substitute the Done transition.
-- **Local DB:** campaign Stack → Database names every local database the project may use. Resolve the one THIS worktree's lane reaches the way STANDARDS.md § Local DB safety check does: if a test command begins by sourcing a file (`. <file> &&`), run that prefix and read the host, port and project id it sets; otherwise it is the first database named. Bake that database into Safety as `{lane stack}` (its address, and its container when `Stack.Database` names one) and, when the commands carry a prefix, bake the prefix into the prefix clause. `{reset command}` is Stack → Reset command or, when blank, "the platform's reset under the prefix, never on the shared stack". If `.tld/goal-notes.md` exists, read it for env quirks and any prod-DB-to-never-touch; fold into Safety.
+- **Local DB:** campaign Stack → Database names every local database the project may use. Resolve the one THIS worktree's lane reaches the way `~/.claude/skills/docs/SHARED_STEPS.md` part 5 does: if a test command begins by sourcing a file (`. <file> &&`), run that prefix and read the host, port and project id it sets; otherwise it is the first database named. Bake that database into Safety as `{lane stack}` (its address, and its container when `Stack.Database` names one) and, when the commands carry a prefix, bake the prefix into the prefix clause. `{reset command}` is Stack → Reset command or, when blank, "the platform's reset under the prefix, never on the shared stack". If `.tld/goal-notes.md` exists, read it for env quirks and any prod-DB-to-never-touch; fold into Safety.
 
 ### 3. Compose Block 1 — the `/compact` message
 One line: the literal `/compact ` token, then plain prose, no other slash token. The `/compact ` prefix is **part of block 1**, not a label you put above it. Shape (single-ticket: swap "ordered Story list for this run" for "this ticket's scope"):

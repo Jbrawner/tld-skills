@@ -1,13 +1,11 @@
 ---
 name: tld-commit
 description: |
-  Commit verified work: the per-ticket landing after /tld-full-auto, or an interrupted flow. Use when the user says
-  "tld-commit", "commit the ticket", "finish the commit", "approve the commit". Re-runs the tests,
-  then offers commit-and-progress (commit, move the ticket to the pre-merge status, surface the next
-  ticket) or commit-only (a mid-ticket checkpoint). Pushes the feature branch after committing.
-  A ticket with a visible change then gets its after screenshots and storyboard, uploaded to
-  the ticket. Never marks a ticket Done and never opens a PR; /tld-pr
-  does that at the story's end.
+  Commit a verified ticket, after /tld-full-auto or an interrupted flow, and push the branch. Re-runs
+  the tests, then offers commit-and-progress (moves the ticket to the pre-merge status and names the
+  next one) or commit-only (a checkpoint). Use when the user says "tld-commit", "commit the ticket",
+  "finish the commit", "approve the commit". Never marks Done and never opens a PR; /tld-pr does that
+  at the story's end.
 ---
 
 # TLD Commit
@@ -26,118 +24,31 @@ You are picking up a pending commit. The user was at (or past) the tld-run-test 
 
 ## Process
 
-### 1. Load project config
+### 1. Shared steps
 
-Read `.tld/campaign.md` from the current repo root.
-If the file does not exist, stop and output:
-  "No campaign found in this repo. Run /campaign-init to scaffold one."
-  Do not proceed. Do not attempt to resolve project config from any other source.
-Parse the four sections: Project, Test Commands, Stack, Commit format.
-If any required field in Project (Issue tracker, Project name, Team, Ticket prefix) is missing, stop and output:
-  "Campaign file is missing required Project field: {field}. Run /campaign-edit to fix."
-The tracker, team, prefix, and project name from this block are the only ones the skill uses for the rest of this run.
+Read `~/.claude/skills/docs/SHARED_STEPS.md` now, then do the parts in the table below, in order. Skip the read only when the file's full text is already in this conversation from an earlier phase; a summary that mentions it does not count. If it cannot be read, stop and say so: these parts keep the skill on the right ticket and the right database.
 
-**Tracker resolution:**
+| Part | Here |
+|---|---|
+| 1. Load project config | As written |
+| 2. Tracker resolution | As written |
+| 3. Current ticket | As written, after step 1a finds something to commit |
+| 4. Test command | As written, with the affected tests only |
+| 5. Local DB safety check | As written, before step 3 |
 
-This skill's ticket and milestone operations are written using neutral adapter names (`get_issue`, `save_issue`, `list_milestones`, and so on). Resolve every such operation against the tracker named in `.tld/campaign.md` → Project → Issue tracker:
-
-- **Jira** (default) — perform each operation per docs/JIRA.md (milestone = Story, ticket = Sub-task, order = rank, status by category, status changes via workflow transitions). docs/JIRA.md § Tool-name map is the 1:1 lookup.
-- **Linear** — call the Linear MCP tools directly; they match the adapter names used in this skill. Contract: docs/ADAPTERS.md.
-- **Any other tracker** — stop and output:
-    "Issue tracker '{tracker}' is not supported by the TLD skills. Supported: Jira, Linear. See LIMITATIONS.md."
-  Do not invent an adapter.
+**Database guard.** Run no test and no database command until the Local DB safety check (part 5) has passed for this run of the skill. A database that is not on `127.0.0.1` or `localhost`, or that `Stack.Database` in `.tld/campaign.md` does not name, is a HARD ABORT: run nothing and stop.
 
 ### 1a. Identify the pending work
 
-Check for uncommitted changes:
-- `git status` to see staged/unstaged files
-- `git diff --name-only` to list modified files
+List the ticket's changed files (shared steps, part 6). Any other uncommitted file was there before the ticket and stays out of the commit.
 
-If there are no uncommitted changes, stop: "No pending changes found. Nothing to commit."
-
-### 2. Resolve current ticket
-
-**Case A0 — same-session setup context (check this first):** if THIS session already ran a formal `/tld-setup` whose output carries the active ticket (ID, AC, Files to Create/Modify) and nothing since indicates the ticket changed — `/tld-skip` has not run, no other ticket was set up or landed since, and the user has not said otherwise — use that in-conversation context as the current ticket and skip the tracker query below. A session without that context falls through to the cases below unchanged.
-
-Resolve "me" via the tracker's current-user call, then query the configured project for issues that are In Progress AND assigned to me (see docs/JIRA.md for Jira, docs/ADAPTERS.md for Linear).
-
-**Case A — exactly one In-Progress ticket assigned to me:** That is the current ticket. Load it for full description / AC / files / milestone.
-
-**Case B — zero In-Progress tickets assigned to me:** Stop and output:
-  "No In-Progress ticket found. Run /tld-setup to pick one up."
-Do not guess, do not walk milestones — that is /tld-setup's job.
-
-**Case C — two or more In-Progress tickets assigned to me:** Stop and call `AskUserQuestion` with one option per ticket (each option's label = ticket ID + title). Question text: "Multiple tickets are In Progress — pick the one to act on." Do not guess.
-
-If the tracker is unreachable at any step, stop and output:
-  "Cannot reach the issue tracker — aborting. No offline mode."
-Do not fall back to cached state; there is none.
-
-### 2a. Local DB safety check
-
-**Run the local-DB safety check before any test command or destructive database operation.**
-
-Read `Stack.Database` from `.tld/campaign.md`. It names every local database this project may use, one or more, each by address and, where two projects can share a port, by container (e.g. `Supabase local at 127.0.0.1:54321 (container supabase_db_abc); stack 2 at 127.0.0.1:54621 (container supabase_db_abc_2)`). A lane picks one of them with the prefix its test commands carry.
-
-Work out which database the commands will reach, without opening any file that is a link:
-1. **The command prefix.** If a test command begins by sourcing a file (`. <file> &&` or `source <file> &&`), run that prefix in the same command and print the host and port of each database variable it sets, never a key, token or password: `. <file> && env | grep -E '^(SUPABASE_URL|VITE_SUPABASE_URL|DATABASE_URL|SUPABASE_PROJECT_ID|SUPABASE_DB_PORT)=' | sed -E 's#//[^@/]*@#//#'`, or the equivalent for this project's stack. What the prefix sets wins over any file.
-2. **The env files.** Where the prefix sets nothing, the tools read the repo's env files (`.env*`, the platform config). `ls -la` each file's folder to see which are links. A real file: read its database URL lines only. A link into another checkout: leave it closed; the checkout hook that made it refuses a file naming a remote host, so the link counts as local and stands for the first database `Stack.Database` names.
-3. **The container.** If `Stack.Database` names a container for that database, confirm with `docker ps --format '{{.Names}} {{.Ports}}'` that this container owns its port; two projects can share a port, and only the container name tells them apart.
-
-If the database found names a host that is not `127.0.0.1` or `localhost`, or is one `Stack.Database` does not name, **HARD ABORT immediately**:
-
-```
-🛑 ABORT: [Non-local database detected | Database not named by Stack.Database]
-
-Found: [host:port, and the container that owns the port]
-Set by: [the prefix file, env file or config that set it]
-Campaign Stack.Database: [value from campaign.md]
-
-This skill runs tests or destructive operations against the database.
-Refusing to proceed against a database the campaign does not name as local.
-
-Fix: point the commands at a database Stack.Database names. If this one is local and meant to be used, add it to Stack.Database first.
-```
-
-Do not proceed. Do not run any tests. Do not run any commands. Stop completely.
-
-Otherwise say in one line which named database the commands reach and what set it, e.g. `Database: stack 2 at 127.0.0.1:54621 (supabase_db_abc_2), set by .tld/lane-2-env.sh`.
+If the ticket has no changed files, stop: "No pending changes found. Nothing to commit."
 
 ### 3. Re-run tests
 
 Since the codebase may have changed (manual edits, other work on the branch), re-run tests to make sure everything still passes.
 
-**Resolve the test command:**
-
-Determine the affected directory scope:
-1. Collect the union of:
-   a. Files listed in the ticket's "Files to Create/Modify" section.
-   b. Uncommitted paths from `git diff --name-only` and `git diff --name-only --cached`.
-2. Classify the scope against campaign Stack paths:
-   - All affected paths under `Stack.Backend directory` → backend-only.
-   - All affected paths under `Stack.Frontend directory` → frontend-only.
-   - All affected paths under `Stack.Landing directory` → landing-only.
-   - Mixed, neither, or empty → both/unsure.
-
-Pick the command from campaign Test Commands:
-  - backend-only → Backend command.
-  - frontend-only → Frontend command.
-  - landing-only → Landing command.
-  - both/unsure → Full command.
-
-If the chosen command is empty, fall back to the Full command.
-If the Full command is also empty, stop and output:
-  "No test command defined in .tld/campaign.md Test Commands. Run /campaign-edit to set one."
-
-**Run only the affected tests.** The whole suite runs once, before the PR (`/tld-gate` or `/tld-pr`), not on every ticket.
-
-1. **Find them.** The test files this ticket adds or changes, plus every test file that imports or names a changed file (`git grep -lF '<name>' -- '*.test.*' '*.spec.*'`; Vitest's `related` and Jest's `--findRelatedTests` follow imports for you).
-2. **Narrow the resolved command to those files.** Keep its prefix (`. <file> &&`), its build step and its worker limit, and pass the paths to the test runner.
-3. **Run the whole resolved command instead** when the change touches a migration, code many features share (a hook, a helper, a common component), test setup, config or a dependency; when step 1 finds nothing; or when the runner cannot take file paths.
-
-A docs ticket runs the tests `/tld-docs` step 4 finds, and no others. In the output, say which tests ran: "affected tests, {n} files" or "whole suite, because {reason}".
-
-Capture full output.
+Run the affected tests (shared steps, part 4). Capture full output.
 
 **If tests fail:**
 
@@ -235,11 +146,11 @@ Matt's bot builds the team presentation from the pictures on each ticket. Right 
 
 **1. Is it a visible change?** The same test as `/tld-setup` step 7a: a file in the ticket's "Files to Create/Modify" or in its commit sits under the campaign's `Frontend directory`, `Landing directory` or, when the campaign has the line, `Mobile directory`, leaving out the files that step says never count. Not a visible change: take no pictures, upload nothing, and say so in step 8.
 
-**2. The pictures folder and its screens.** `P="$(cd "$(git rev-parse --git-common-dir)" && pwd)/ticket-pictures/<KEY>"`, the folder `/tld-setup` saved the before pictures in. Its `screens.tsv` gives each screen's slug and page path, one per line. With no `screens.tsv` (the ticket was set up before `/tld-setup` took pictures), choose the screens and slugs the way `/tld-setup` step 7a part 4 does and write the file now; those screens have no before picture.
+**2. The pictures folder and its screens.** `P="$(cd "$(git rev-parse --git-common-dir)" && pwd)/ticket-pictures/<KEY>"`, the folder `/tld-setup` saved the before pictures in. Its `screens.tsv` gives each screen's slug and page path, one per line. With no `screens.tsv` (the ticket was set up before `/tld-setup` took pictures), choose the screens and slugs the way `~/.claude/skills/docs/TICKET_PICTURES.md` part 4 does and write the file now; those screens have no before picture.
 
 **Already taken by `/tld-full-auto`?** When `$P` already holds an after screenshot for every screen in `screens.tsv` (`<KEY>-after-<slug>-1440.png`, the name `/tld-full-auto` gives the ones it takes at its verified checkpoint), the after pictures and storyboards are done. Take no screenshots and render nothing: skip parts 3 and 4 and go straight to part 5, the upload. When any screen in `screens.tsv` lacks an after screenshot (a ticket built without full-auto), carry on with part 3 as written.
 
-**3. After screenshots.** Through `with-app.py`, the way `/tld-setup` step 7a parts 5 and 6 describe: it uses the app this worktree runs or starts one and stops it again; the repo's own Playwright at 1440 × 900; for a signed-in screen, the sign-in file `e2e/.auth/pictures.json` in the folder whose Playwright takes the picture, saved again by part 6's script in the same call; every PNG looked at before it is kept. One screenshot per screen, at its page path, named for the commit just made:
+**3. After screenshots.** Through `with-app.py`, the way `~/.claude/skills/docs/TICKET_PICTURES.md` parts 5 and 6 describe: it uses the app this worktree runs or starts one and stops it again; the repo's own Playwright at 1440 × 900; for a signed-in screen, the sign-in file `e2e/.auth/pictures.json` in the folder whose Playwright takes the picture, saved again by part 6's script in the same call; every PNG looked at before it is kept. One screenshot per screen, at its page path, named for the commit just made:
 
 ```bash
 C="$(git rev-parse --short HEAD)"

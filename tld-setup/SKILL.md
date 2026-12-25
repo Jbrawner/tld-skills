@@ -1,10 +1,9 @@
 ---
 name: tld-setup
 description: |
-  Start the next TLD ticket: find it (or take a ticket key as the argument), pull it from the
-  tracker, mark it In Progress, load the relevant files, and print the context needed before writing
-  tests. A ticket that changes something visible also gets its before screenshots here, before any
-  code changes. Use when the user says "tld-setup", "set up next ticket", "start the next ticket". Always
+  Start the next TLD ticket: find it (or take a ticket key), mark it In Progress, load its files and
+  print the context needed before writing tests. A visible change also gets its before screenshots
+  here. Use when the user says "tld-setup", "set up next ticket", "start the next ticket". Always
   the first step of any ticket.
 ---
 
@@ -22,26 +21,15 @@ Structure and order come from Linear. Local project config comes from `.tld/camp
 
 ## Process
 
-### 1. Load project config
+### 1. Shared steps
 
-Read `.tld/campaign.md` from the current repo root.
-If the file does not exist, stop and output:
-  "No campaign found in this repo. Run /campaign-init to scaffold one."
-  Do not proceed. Do not attempt to resolve project config from any other source.
-Parse the four sections: Project, Test Commands, Stack, Commit format.
-If any required field in Project (Issue tracker, Project name, Team, Ticket prefix) is missing, stop and output:
-  "Campaign file is missing required Project field: {field}. Run /campaign-edit to fix."
-The tracker, team, prefix, and project name from this block are the only ones the skill uses for the rest of this run.
+Read `~/.claude/skills/docs/SHARED_STEPS.md` now, then do the parts in the table below, in order. Skip the read only when the file's full text is already in this conversation from an earlier phase; a summary that mentions it does not count. If it cannot be read, stop and say so: these parts keep the skill on the right ticket and the right database.
 
-**Tracker resolution:**
-
-This skill's ticket and milestone operations are written using neutral adapter names (`get_issue`, `save_issue`, `list_milestones`, and so on). Resolve every such operation against the tracker named in `.tld/campaign.md` → Project → Issue tracker:
-
-- **Jira** (default) — perform each operation per docs/JIRA.md (milestone = Story, ticket = Sub-task, order = rank, status by category, status changes via workflow transitions). docs/JIRA.md § Tool-name map is the 1:1 lookup.
-- **Linear** — call the Linear MCP tools directly; they match the adapter names used in this skill. Contract: docs/ADAPTERS.md.
-- **Any other tracker** — stop and output:
-    "Issue tracker '{tracker}' is not supported by the TLD skills. Supported: Jira, Linear. See LIMITATIONS.md."
-  Do not invent an adapter.
+| Part | Here |
+|---|---|
+| 1. Load project config | As written |
+| 2. Tracker resolution | As written |
+| 6. Changed files | Only "Save what was there", in step 6 |
 
 ### 2. Determine the target ticket
 
@@ -114,6 +102,8 @@ For each blocker in `blockedBy`:
 
 ### 6. Mark In Progress
 
+First save which files are already uncommitted (shared steps, part 6), so the later phases can tell them from the ticket's work.
+
 If the ticket's current status is Todo or Backlog, call `save_issue` to set `state` to "In Progress".
 If it is already In Progress, leave it alone (user is resuming).
 Never write to `.tld/campaign.md` at any point — this skill does not touch the campaign file.
@@ -128,34 +118,7 @@ Matt's bot builds the team presentation from the pictures on each ticket. A tick
 
 **1. Is it a visible change?** Read `Frontend directory`, `Landing directory` and, when the campaign has the line, `Mobile directory` from `.tld/campaign.md` → Stack. The ticket is a visible change when any path in its "Files to Create/Modify" sits under one of those folders; a blank field matches nothing, and a file no visitor sees (a README, a changelog, `VERSION`, a test) never counts. Any other ticket is not a visible change: take no pictures and skip the rest of this step.
 
-**2. The pictures folder.** `$(git rev-parse --git-common-dir)/ticket-pictures/<KEY>/`. It sits inside git, so nothing in it is ever committed, and every worktree of the repo shares it, so the later steps find it wherever they run. If it already holds this ticket's before pictures (a resumed ticket), keep them, take none, and go to step 8.
-
-**3. The old code must still be in place.** If any file the ticket lists already has uncommitted changes (`git status --porcelain`), the running app no longer shows the old behavior. Take no picture and say so in the output: a before picture taken now would not be genuine.
-
-**4. Which screens.** One screenshot per screen the ticket changes, read from its description, AC and files (the page a changed file renders, the screen an AC names); usually one. Give each screen a slug, lowercase words joined by hyphens that name the screen or feature, such as `reagent-search`. The slug is fixed here: the after screenshot and the storyboard reuse it. Write one line per screen to `screens.tsv` in the pictures folder: the slug, a tab, and the page path, such as `/inventory/search`, so the after screenshot is taken on the same page.
-
-**5. The running app.** Every command in part 6 runs through `python3 ~/.claude/skills/storyboard/with-app.py <folder> -- <command>`, from the top of this worktree; `<folder>` is the campaign folder the ticket touches, and the command finds the app's address in `$APP_URL`. The script uses the app this worktree already runs and leaves it running. When none runs, it starts the worktree's own `.claude/launch.json` configuration on a free port and stops it when the command ends, so no dev server has to be up and the user's own servers are never touched. It refuses an app whose database is not on this machine. Run it with the same lane environment prefix the test commands use, when this worktree's lane has one. Give the call a 10-minute timeout: a first start can take a few minutes. Never start a dev server any other way. When the script stops with a message, take no pictures and put that message in the output; never skip this silently.
-
-**6. Take the pictures** with the product repo's own Playwright (`node_modules/.bin/playwright` at the top or in the folder the ticket touches), at 1440 × 900, every screen in one call so the app starts once:
-
-```bash
-P="$(git rev-parse --git-common-dir)/ticket-pictures/<KEY>"; mkdir -p "$P"
-python3 ~/.claude/skills/storyboard/with-app.py <folder> -- bash -c '
-<folder>/node_modules/.bin/playwright screenshot --viewport-size "1440, 900" --wait-for-timeout 3000 "$APP_URL<page path>" "$0/<KEY>-before-<slug>-1440.png"
-' "$P"
-```
-
-A screen that needs a signed-in user is captured with the sign-in file `e2e/.auth/pictures.json` inside the folder whose Playwright takes the picture (lab-inventory: `frontend/e2e/.auth/pictures.json`), added to the screenshot command as `--load-storage <folder>/e2e/.auth/pictures.json`. That folder's own `pictures:sign-in` script saves the file, signed in as the project's seeded local test user, so the skill never types a password:
-
-| What you find | What to do |
-|---|---|
-| The screen needs a signed-in user | Run the script every time, in that folder, inside the same `with-app.py` call and before the screenshots: `(cd <folder> && npm run pictures:sign-in -- "$APP_URL") &&`. A saved sign-in works only on the address it was made on, and an app started for the pictures gets a new port each time. |
-| The folder's `package.json` has no `pictures:sign-in` script | Take no picture of that screen. Say in the output that the project needs a `pictures:sign-in` script in `<folder>/package.json` that saves `e2e/.auth/pictures.json`. |
-| The picture still shows the sign-in page after the script ran | Delete it and report it, with the script's last lines of output. |
-
-With no Playwright in the repo, take none and say why. Then open each PNG and look at it: it must be 1440 × 900 and show the named screen, not an error page or a sign-in form. A picture that shows anything else is deleted and reported, never kept.
-
-Every picture is real app pixels from the running app; never a mockup, a drawing or an edited image.
+**2. Take them.** For a visible change, follow `~/.claude/skills/docs/TICKET_PICTURES.md` § Before pictures now, before any code changes: once the code changes, the old screen is gone. It says where the pictures go, which screens to take, and how the app is started and stopped. Never start a dev server any other way, and never skip a picture silently: say in the output what is missing and why.
 
 ### 8. Manual-QA classification (setup-time)
 

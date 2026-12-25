@@ -1,7 +1,7 @@
 ---
 name: tld-ticket
 description: |
-  Create standardized tracker tickets the TLD pipeline can consume: feature, bug, QA and polish
+  Create a tracker ticket the TLD pipeline can use: feature, bug, QA and polish
   templates with the fields the skills need (AC, files, pattern refs, test command). Use when the
   user says "tld-ticket", "create a ticket", "new ticket", "file a bug", "add a ticket for", or
   describes work that should be tracked but isn't.

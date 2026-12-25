@@ -11,6 +11,10 @@
 #   /tld-x        -> /tld:x
 #   /campaign-x   -> /tld:campaign-x
 #
+# docs/ ships as skills/docs/, because skills read files from it while they run
+# (docs/SHARED_STEPS.md, docs/JIRA.md). `~/.claude/skills/docs/` in a SKILL.md
+# becomes `${CLAUDE_PLUGIN_ROOT}/skills/docs/`.
+#
 # The version field in plugin.json is parsed from the latest `## [vX.Y.Z...]`
 # heading in CHANGELOG.md.
 #
@@ -96,6 +100,7 @@ rewrite_refs() {
     sed -i.bak \
         -e 's|/campaign-\([a-z]\)|/tld:campaign-\1|g' \
         -e 's|/tld-\([a-z]\)|/tld:\1|g' \
+        -e 's|~/\.claude/skills/docs/|${CLAUDE_PLUGIN_ROOT}/skills/docs/|g' \
         "$file"
     rm -f "${file}.bak"
 }
@@ -121,6 +126,11 @@ for entry in "${REPO_ROOT}"/*/; do
     fi
     skill_count=$((skill_count + 1))
 done
+
+# Not a skill, but skills read it while they run.
+cp -R "${REPO_ROOT}/docs" "${DIST_DIR}/skills/docs"
+rewrite_refs "${DIST_DIR}/skills/docs/SHARED_STEPS.md"
+rewrite_refs "${DIST_DIR}/skills/docs/TICKET_PICTURES.md"
 
 # --- summary --------------------------------------------------------------
 

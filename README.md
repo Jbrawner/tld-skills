@@ -236,7 +236,9 @@ For the full list, see [LIMITATIONS.md](LIMITATIONS.md). For the issue tracker a
 |---|---|
 | [LIMITATIONS.md](LIMITATIONS.md) | Known constraints — Jira/Linear only, Vitest/Jest assumed, Supabase local DB assumed |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Test-led philosophy, hard-stop rules, the no-drift rule, and the full Campaign File + Milestone contract (campaign schema, milestone description schema, the `## Order` parser algorithm, and the writer/reader matrix) |
-| [STANDARDS.md](STANDARDS.md) | Canonical text of the 13 reusable shared blocks (6 shared + 7 paste-blocks) that appear verbatim across multiple skills (the source of truth for `scripts/verify-block-alignment.py`) |
+| [STANDARDS.md](STANDARDS.md) | Canonical text of the 11 reusable shared blocks (6 shared + 5 paste-blocks) that appear verbatim across multiple skills (the source of truth for `scripts/verify-block-alignment.py`) |
+| [docs/SHARED_STEPS.md](docs/SHARED_STEPS.md) | The steps most TLD skills start with, written once and read once per ticket: project config, tracker, current ticket, test command, local DB safety check, changed files |
+| [docs/TICKET_PICTURES.md](docs/TICKET_PICTURES.md) | How the before and after pictures of a visible change are taken |
 | [CHANGELOG.md](CHANGELOG.md) | Release history — what's added, changed, and removed |
 | [RELEASING.md](RELEASING.md) | How to cut a new release — the 4-step procedure, what the workflow automates, recovery if it fails, and PAT rotation |
 | [docs/ADAPTERS.md](docs/ADAPTERS.md) | Issue tracker adapter interface — every MCP call the TLD skills make, parameters and response fields, and edge cases (auto-linking, rate limits) for future Jira / GitHub Issues adapter authors |

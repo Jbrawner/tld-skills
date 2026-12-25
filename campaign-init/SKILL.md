@@ -1,7 +1,7 @@
 ---
 name: campaign-init
 description: |
-  Scaffold a per-repo `.tld/campaign.md` for the TLD framework. Use when the user says
+  Scaffold `.tld/campaign.md`, the TLD project file, for a repo that has none. Use when the user says
   "campaign-init", "scaffold campaign", "set up this repo", "new project config", or when a TLD
   skill fails because no campaign exists. Jira and Linear are supported trackers; GitHub Issues and
   Other are accepted by the schema but unimplemented.

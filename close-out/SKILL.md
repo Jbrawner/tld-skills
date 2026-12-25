@@ -1,18 +1,12 @@
 ---
 name: close-out
 description: |
-  Ask this session "can I archive you, or is anything lingering?" and act on the answer. Checks
-  for work archiving would lose (uncommitted files, unpushed commits), stop (background work,
-  dev servers, side sessions still running) or leave hanging (an open PR, an unanswered
-  question, an unfinished step, a ticket left In Progress, a follow-up with no ticket). Nothing
-  lingering: it archives the session at once. Every archive first frees the local stack (lane)
-  the session's worktree holds. Something lingering: one table of what lingers
-  and what clears it, then numbered options. `/close-out all` sweeps every other session from
-  this one instead: one row per session with what lingers and a recommendation, then it
-  archives only the sessions the user's pick names. Use when the user says "close-out", "close
-  out", "can I archive you", "anything lingering", "are we done here", "archive this session",
-  or for the sweep "close out all", "sweep my sessions", "which sessions can I archive", "clear
-  the sidebar". The archive step needs the Claude desktop app.
+  Can this session be archived, or is something lingering? Checks for work archiving would lose, stop or
+  leave hanging. Nothing lingering: frees the session's lane and archives it. Something lingering: one
+  table of what clears it, then numbered options. `/close-out all` sweeps every other session and
+  archives only the ones the user picks. Use when the user says "close-out", "close out", "can I
+  archive you", "anything lingering", "are we done here", "archive this session", or for the sweep
+  "close out all", "sweep my sessions", "which sessions can I archive", "clear the sidebar".
 ---
 
 # Close Out
