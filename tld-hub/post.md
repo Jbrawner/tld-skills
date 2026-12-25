@@ -42,8 +42,9 @@ The full post opens with a single horizontal rule and a time heading, and nothin
 {the What's next block below}
 ```
 
-- The lane table in a full post has every lane; what changed since the last post goes in the Now cell.
-- When the tick has its own step for the user (answer an ask here and the hub relays it, say the words that unblock a merge), put it first in the What's next block as option 1, marked Recommended, and renumber the standard options after it.
+- The lane table in a full post has every lane; what changed since the last post goes in the Now cell. On a short tick, fill the row of a lane this tick did not read from `queue.md` and `notes.md`, with "not read this tick" under Last activity.
+- When the tick has its own step for the user (answer an ask here and the hub relays it, say the words that unblock a merge), put it first in the What's next block as option 1, marked Recommended, and renumber the standard options after it. An option for a merge names the PR and says merge (`Merge PR 12 once SHOP-12 passes its audit`), so the user's bare number is their merge words for that PR. Write the option's number and text to `notes.md` when you print it, so the number keeps its meaning after a compaction. When the user picks it, record it and run `land`.
+- After the hub has stopped, the third standard option reads: Nothing — the hub stays stopped until you write here.
 
 ## What's next
 

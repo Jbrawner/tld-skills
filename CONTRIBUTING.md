@@ -211,7 +211,7 @@ Every TLD and campaign skill falls into exactly one category below. This matrix 
 
 `/tld-pr` is the TLD family's landing step: it commits the verified work (if not already committed), moves the ticket to the pre-merge status, pushes the feature branch, and opens a pull request — then stops before merge. On the human-landed path it is the only ticket-flow skill that pushes a branch or opens a PR in the current repo (the `/skills-release` tooling aside). It refuses to run on the default branch.
 
-`/tld-hub` is the single deliberate exception to "merging is never automated," and it is worth understanding why the exception is safe before extending it. It merges only a PR whose tickets each went through `/tld-full-auto`, only with the user's own merge words on record, and only on a positively-confirmed green CI result — red, unfinished, conflicted, and unknown all stop the merge.
+`/tld-hub` is the single deliberate exception to "merging is never automated," and it is worth understanding why the exception is safe before extending it. It merges only a PR whose tickets each went through `/tld-full-auto`, only with the user's own merge words on record, and only on a positively-confirmed green CI result — red, unfinished, conflicted, and unknown all stop the merge. It turns on GitHub's auto-merge on the first two conditions, never earlier, because GitHub then merges on green without asking the hub.
 
 **Do not widen the merge condition.** "Probably passed," "auto-merge will handle it," and "no checks configured, assume fine" are each a way for an unreviewed change to reach the default branch unannounced.
 

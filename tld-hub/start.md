@@ -2,7 +2,7 @@
 
 1. **Load the config** (SKILL.md, Config). Stop on anything missing.
 2. **Title this session** with the hub title (`set_session_title`, `session_id: "self"`). Lanes see your messages labelled `From "<hub title>"`, and the picks bullet `/tld-goal-handoff` writes names that title. The title must not match the lane prefix.
-3. **Ask once** (AskUserQuestion) for anything not already said: stop deadline, merge freeze, lanes on hold, and whether you merge on green. Record the user's merge words verbatim with the time. Without them, `land` stops at green and asks; it never merges on its own reading.
+3. **Ask once** (AskUserQuestion) for anything not already said: stop deadline, merge freeze, lanes on hold, and whether you merge on green. Record the user's merge words verbatim with the time. Without them, `land` stops at green and asks, and auto-merge stays off; it never merges on its own reading.
 4. **Build the lane map from full session ids.** `list_sessions` (limit 100): every session whose title matches the lane prefix. Record the full `local_…` id, title, cwd and isRunning. Never shorten an id to its first 8 characters and never find a lane by folder: worktrees are recycled, and two sessions can share a prefix or a folder. Then the **side-session tree**: every session whose `startedBy` is a lane's id, under that lane. Find each lane's transcript: the `.jsonl` under `~/.claude/projects/<cwd with / and . turned into ->/` whose last `custom-title` line equals the lane's title (`scan.py --find`), as `/close-out all` does; never just the newest file. Print the map as a table and confirm it with the user.
 5. **Write the state folder**, then build `ready.md` (`refill.md`, step 1) so an emptied lane can be refilled at once.
 6. **Write `watch.json`** (its settings are below) and run the first tick now, as a full pass. Its last step starts the watcher. Say in one line that the watcher lives only in this session and needs the app open on an awake Mac with the lid open.
@@ -22,7 +22,7 @@
 | Setting | Value |
 |---|---|
 | `repo` | The main checkout's path |
-| `lanes` | One entry per lane and per running side session: `name` (its title), `transcript` (full path), and `waiting: true` while it waits on the user or has no work left |
+| `lanes` | One entry per lane and per running side session: `name` (its title), `transcript` (full path), and `waiting: true` while it waits on the user, waits for the hub's go, or has no work left |
 | `requiredChecks` | The config's required checks, as a list |
 | `stallMinutes` | The config's `Stall minutes` |
 | `safetyPattern` | The safety pattern below, as a JavaScript regular expression |
