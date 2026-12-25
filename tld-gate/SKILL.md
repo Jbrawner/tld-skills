@@ -10,7 +10,7 @@ description: |
 
 # TLD Gate
 
-You are running a milestone boundary gate check. This is the heavyweight verification that runs after completing all tickets in a Linear milestone. It validates that everything built in this milestone works together, hasn't drifted from spec, is actually on the default branch, and provides a solid foundation for the next milestone.
+You are running the gate at a milestone's end, after all its tickets are complete. It checks that what the milestone built works together, matches its spec and is on the default branch.
 
 **The gate is where Done gets written on the human-landed path.** Every other skill stops at the pre-merge status because none of them merge anything ([docs/DONE_MEANS_MERGED.md](../docs/DONE_MEANS_MERGED.md)). Step 4.5 confirms the merges, step 8 closes out the tickets it confirmed, and a ticket that reads Done with no code on the default branch fails the gate outright.
 
@@ -30,11 +30,9 @@ Read `~/.claude/skills/docs/SHARED_STEPS.md` now, then do the parts in the table
 
 ### 3. Identify the completed milestone
 
-There are two modes here. Mode A is the safe, recommended path; Mode B is a fallback that can pick the wrong milestone in some Linear histories.
-
 **Mode A — milestone ID provided as an argument (recommended):**
 
-If the user invoked `/tld-gate {milestoneId}` (the command `/tld-commit` and `/tld-pr` print), use that ID directly. Call `get_milestone` on it to load the full description. This is the authoritative path — it cannot pick the wrong milestone.
+If the user invoked `/tld-gate {milestoneId}` (the command `/tld-commit` and `/tld-pr` print), use that ID directly. Call `get_milestone` on it to load the full description. It cannot pick the wrong milestone.
 
 **Mode B — no argument provided (fallback, with warning):**
 
@@ -43,36 +41,33 @@ Query Linear for tickets in the configured project with status = "Done", sorted 
 Before proceeding, emit this warning:
 
 ```
-⚠️ No milestone ID was provided to /tld-gate. Falling back to "most recent
-Done ticket's milestone" — this can pick the WRONG milestone if Linear has
-re-opened tickets, manually-flipped statuses, or parallel work across
-milestones.
+⚠️ No milestone ID was provided to /tld-gate. Falling back to the milestone of
+the most recent Done ticket. That can be the WRONG milestone: re-opened tickets,
+hand-flipped statuses or parallel work all mislead it.
 
-Recommended: re-run as `/tld-gate {milestoneId}` to gate a specific milestone.
-`/tld-commit` and `/tld-pr` print the correct ID automatically.
+Recommended: re-run as `/tld-gate {milestoneId}`. `/tld-commit` and `/tld-pr`
+print the correct ID.
 
 Continuing in fallback mode against milestone: {name} ({id})
 ```
 
-**Edge case — no Done tickets exist yet (Mode B only):** Stop and output:
+**Edge case — no Done tickets exist yet (Mode B only):** Stop, pick no milestone yourself, and output:
   "No Done tickets yet — /tld-gate runs after a milestone's tickets are complete. Run /tld-setup to start the first ticket."
-Do not silently select an arbitrary milestone.
 
 Load the gated milestone's full description via `get_milestone` (already done in Mode A).
 
 ### 4. Verify milestone completion
 
-> **Jira path:** the milestone's ticket set is the **Sub-tasks** of the milestone Story (`parent = "<storyKey>" ORDER BY Rank ASC`), not an `## Order` list. The milestone is complete when every such Sub-task is **work-complete** — in the `done` category, canceled, or in the project's pre-merge status (see [docs/DONE_MEANS_MERGED.md](../docs/DONE_MEANS_MERGED.md) § Two questions, two tests). Wherever the steps below say "the milestone's Order tickets" (the regression scope in steps 6–7), read it as "the milestone Story's Sub-tasks." See docs/JIRA.md § Milestone and ordering.
+> **Jira path:** the milestone's ticket set is the **Sub-tasks** of the milestone Story (`parent = "<storyKey>" ORDER BY Rank ASC`), not an `## Order` list. The milestone is complete when every such Sub-task is **work-complete** — in the `done` category, canceled, or in the project's pre-merge status (docs/DONE_MEANS_MERGED.md § Two questions, two tests). Wherever the steps below say "the milestone's Order tickets" (the regression scope in steps 6–7), read it as "the milestone Story's Sub-tasks." See docs/JIRA.md § Milestone and ordering.
 
 Parse the milestone description's `## Order` section using the canonical algorithm:
 1. Find the line matching `^## Order\s*$`.
 2. Capture every following line until the next `^## ` header or end-of-description.
-3. Within that block, scan line-by-line and take the first regex match of `({prefix}-\d+)` (unanchored, where `{prefix}` is the ticket prefix from campaign Project).
-4. The resulting list in line order is the ticket sequence.
+3. Within that block, take each line's first regex match of `({prefix}-\d+)` (unanchored, where `{prefix}` is the ticket prefix from campaign Project). That list, in line order, is the ticket sequence.
 
 For each ticket ID in the Order, query Linear for its current status. **Done, Canceled, OR the project's pre-merge status counts as resolved** for gate purposes.
 
-Accepting the pre-merge status here is deliberate and is what keeps the gate from deadlocking against its own rule. On the human-landed path this gate runs at the milestone boundary, *before* the milestone's PR merges — so its tickets are finished but not yet Done. Resolve the pre-merge status per [docs/DONE_MEANS_MERGED.md](../docs/DONE_MEANS_MERGED.md) § The pre-merge status. What the gate does **not** relax is the rollup in step 8, which still requires real `done`-category children.
+The pre-merge status counts because on the human-landed path this gate runs *before* the milestone's PR merges. Resolve it per [docs/DONE_MEANS_MERGED.md](../docs/DONE_MEANS_MERGED.md) § The pre-merge status. The rollup in step 8 still requires real `done`-category children.
 
 If any Order ticket is still Todo or In Progress:
 - Fail the gate immediately. Do not run the full test command. Do not perform consistency or drift checks.
@@ -81,7 +76,7 @@ If any Order ticket is still Todo or In Progress:
 
 ### 4.5. Merge reconciliation
 
-Test what the tracker claims against what is on the default branch. Full procedure, including why a commit-message grep is not an acceptable substitute: [docs/DONE_MEANS_MERGED.md](../docs/DONE_MEANS_MERGED.md) § Confirming a merge.
+Test what the tracker claims against what is on the default branch. A commit-message grep is not an acceptable substitute. Full procedure: [docs/DONE_MEANS_MERGED.md](../docs/DONE_MEANS_MERGED.md) § Confirming a merge.
 
 Scope: every ticket of the gated milestone that is in a **done-category** status or in the **pre-merge** status. `git fetch origin` once first so `origin/{default}` is current. For each, run Test 0 (a merged PR for the ticket's branch), then Test 1 (`git merge-base --is-ancestor origin/{branch} origin/{default}`), then Test 2 (file presence, including the rename check). Record which test answered.
 
@@ -94,23 +89,23 @@ Act on the result:
 | Pre-merge, confirmed merged | 📥 ready to close | On a PASS verdict, transition it to Done in step 8 — the merge is confirmed, so the rule is satisfied. |
 | Pre-merge, not yet merged | ⏳ in flight | Normal. No action. |
 
-**A FALSE DONE row fails the gate on its own**, ahead of the tests. A ticket that reads Done with its code nowhere near the default branch is the precise failure this gate exists to catch, and it is worse news than a red test: a red test is visible, and this is not. Name the ticket, the branch, and whether a PR was ever opened for it, and give `/tld-setup {ticket}` as the fix action so the work gets re-landed.
+**A FALSE DONE row fails the gate on its own**, ahead of the tests: a red test is visible, and this is not. Name the ticket, the branch, and whether a PR was ever opened for it, and give `/tld-setup {ticket}` as the fix action so the work gets re-landed.
 
-Report every row in step 9 even when all of them are clean — print `All {N} resolved tickets confirmed on {default}.` A check that prints nothing when it passes is indistinguishable from a check that never ran.
+Report every row in step 9 even when all of them are clean: print `All {N} resolved tickets confirmed on {default}.`
 
 ### 4.6. Settle the tree before any suite runs
 
 A full run costs about 45 minutes. Run it once, on the exact tree that will merge, in a ready environment. Do these in order. Do not start §5 until all pass.
 
-1. **Resolve every conflict first, in landing order.** List the open PRs that will merge before this branch (the order the goal, the user or the lane plan gives; ask if no one has said). Merge `origin/{default}` into this branch, then merge each PR ahead of it, in that order. Every PR bumps the same version and changelog lines, so a branch resolved against `{default}` alone conflicts again when the PR ahead lands, and the full run repeats. Then prove the result merges clean: `git merge-tree --write-tree origin/{default} HEAD` exits 0. A conflict here is fixed now, never after the suite.
+1. **Resolve every conflict first, in landing order.** List the open PRs that will merge before this branch (the order the goal, the user or the lane plan gives; ask if no one has said). Merge `origin/{default}` into this branch, then merge each PR ahead of it, in that order. Every PR bumps the same version and changelog lines, so a branch resolved against `{default}` alone conflicts again. Then prove the result merges clean: `git merge-tree --write-tree origin/{default} HEAD` exits 0. A conflict here is fixed now, never after the suite.
 2. **Run every post-merge step before any test.** After any merge into this branch, run each step the goal or `.tld/goal-notes.md` names for a merge (relink env files, restart the lane's stack, and the like). A red result right after a merge is an environment problem until you prove otherwise: check your own post-merge steps before you name any other cause.
 3. **Record the tree.** `git rev-parse HEAD^{tree}` → `{tree}`. Results count only for this tree. After a PR ahead of this one merges, the branch's next merge of `origin/{default}` must give the same `{tree}`; if it does, the results stand and nothing reruns.
-4. **Read results already on disk.** Results live in `$(git rev-parse --git-dir)/tld-gate/{tree}/` (inside git, so never committed, and it survives a session restart). For each suite that has a `<suite>.exit` file holding `0`, the suite is done: do not run it again. Run only the suites with no file or a non-zero one.
+4. **Read results already on disk.** Results live in `$(git rev-parse --git-dir)/tld-gate/{tree}/` (inside git, so never committed). For each suite that has a `<suite>.exit` file holding `0`, the suite is done: do not run it again. Run only the suites with no file or a non-zero one.
 5. **Check load.** If the 1-minute load average is above 2 × `nproc`, other lanes are busy: wait (check every 5 minutes, at most 30), or run with fewer workers. Record the load in the report.
 
 ### 5. Full regression test
 
-Run the `Full` command from campaign Test Commands. This is the cumulative regression, not just the current milestone's tests. The tickets ran only the tests they affect, so this is the first whole run of this work.
+Run the `Full` command from campaign Test Commands. The tickets ran only the tests they affect, so this is the first whole run of this work.
 
 **When only words changed on this branch** (it has commits ahead of `origin/{default}`, and every file in `git diff --name-only origin/{default}...HEAD` is on `/tld-docs` step 2's list), run the tests `/tld-docs` step 4 finds plus each CI job the repo runs for those paths, in place of `Full`, and say so in the report.
 
@@ -119,7 +114,7 @@ If `Test Commands.Full` is empty, stop and output:
 
 Capture full output.
 
-**Write each suite's result as it finishes.** When the command runs several suites (frontend, backend, mobile), run them one at a time and write each exit code to `$(git rev-parse --git-dir)/tld-gate/{tree}/<suite>.exit` the moment it ends, with its output beside it as `<suite>.log`. A run that dies part-way keeps every suite that finished. On resume, §4.6 step 4 reads these first.
+**Write each suite's result as it finishes.** When the command runs several suites (frontend, backend, mobile), run them one at a time and write each exit code to `$(git rev-parse --git-dir)/tld-gate/{tree}/<suite>.exit` the moment it ends, with its output beside it as `<suite>.log`. On resume, §4.6 step 4 reads these first.
 
 **A lone timeout under load is not yet a failure.** If one test fails by timeout and the load was above the §4.6 threshold, rerun that suite once when the load is down. A second failure is real.
 
@@ -127,27 +122,17 @@ Capture full output.
 
 ### 5a. Browser suite (announced, never run here)
 
-Read `Browser` from campaign `Test Commands`.
+Read `Browser` from campaign `Test Commands`, and do NOT run it: the browser suite is local-only, slow and needs a booted stack, so it is not part of `Full`. The gate hands the step off. Record one of three states for the report:
 
-Do NOT run it. The browser suite is deliberately local-only and is not part of the
-`Full` regression: running it inside every gate is slow and needs a booted stack. The
-gate's job here is to HAND THE STEP OFF, not to perform it.
+- **Not run this cycle** — the default. The gate did not run it and has no evidence that anyone else did.
+- **Run this cycle** — only if the operator states in this session that they ran it, and gives the result. Never infer this.
+- **No Browser entry** — campaign `Test Commands` has no `Browser` field, or it is empty. Say so plainly rather than omitting the section.
 
-Record one of three states for the report:
-- **Not run this cycle** — the default. The gate did not run it and has no evidence that
-  anyone else did.
-- **Run this cycle** — only if the operator states in this session that they ran it, and
-  gives the result. Never infer this.
-- **No Browser entry** — campaign `Test Commands` has no `Browser` field, or it is empty.
-  Say so plainly rather than omitting the section.
-
-Print whatever the `Browser` field holds. Never hardcode a suite name, runner, or command
-into this skill: campaigns differ, and a value baked in here is wrong for every project
-that does not share it.
+Print whatever the `Browser` field holds. Never hardcode a suite name, runner, or command into this skill.
 
 ### 6. Cross-ticket consistency check (scoped to the milestone's Order tickets)
 
-Walk the tickets in the milestone's Order and look across their combined changes for consistency:
+Look across the combined changes of the milestone's Order tickets:
 
 **Database consistency (if any ticket in Order touched migrations):**
 - Prove the migrations apply from empty, on the lane's own database only. If `Stack.Reset command` is set in `.tld/campaign.md`, run it from the repo root: it resets the database this worktree's lane prefix selects and refuses the shared one. If it is blank: a campaign whose `Stack.Database` names one database resets that database with the platform's reset (Supabase `supabase db reset --local`; plain Postgres `dropdb && createdb && psql -f schema.sql`; SQLite `rm db.sqlite && npm run migrate`), under the lane prefix the test commands carry when they carry one. A campaign that names several databases never resets the first one named, the shared stack: run the reset only when the prefix selects another database; otherwise skip this check, apply pending migrations forward instead (`supabase migration up` or the platform's equivalent), and say in the gate report that the from-empty check was skipped and why. Never a raw reset that lands on the shared stack.
@@ -192,31 +177,27 @@ Compare actual state against expected state from each Order ticket's spec:
 **Fix:** [exact command or code change to resolve this]
 ```
 
-Don't just report "drift detected" — tell the user exactly what to do about it.
-
 ### 8. Gate verdict
 
 **PASS** — All Order tickets resolved (Done, Canceled, or pre-merge), no FALSE DONE rows in step 4.5, all tests green, no consistency issues, no drift.
-**FAIL** — Report every issue with fix actions. Any FALSE DONE row from step 4.5 is a FAIL by itself, regardless of the test results.
+**FAIL** — Report every issue with fix actions.
 
 This skill does NOT write to `.tld/campaign.md`; runtime state lives in the tracker.
 
-**Linear path:** the gate transitions only the 📥 ready-to-close tickets below — tickets whose merge step 4.5 confirmed. It performs no hierarchy rollup; milestone state is managed by the other skills.
+**Linear path:** the gate transitions only the 📥 ready-to-close tickets below. It performs no hierarchy rollup.
 
-**Close out confirmed merges first (PASS only, both trackers).** For every 📥 *ready to close* row from step 4.5 — a ticket in the pre-merge status whose code is confirmed on the default branch — transition it to a `done`-category status now. This is the human-landed path's only writer of Done, and it is allowed to write it because step 4.5 confirmed the merge. Never transition an ⏳ *in flight* or ⚠️ *unverified* row.
+**Close out confirmed merges first (PASS only, both trackers).** For every 📥 *ready to close* row from step 4.5 — a ticket in the pre-merge status whose code is confirmed on the default branch — transition it to a `done`-category status now. Never transition an ⏳ *in flight* or ⚠️ *unverified* row.
 
-**Jira path — roll the hierarchy up on PASS only.** Jira is hierarchical (Epic → Story = milestone → Sub-task = ticket), and nothing else transitions the parent Story or its Epic, so the gate closes them out at the milestone boundary. On a **PASS** verdict only:
+**Jira path — roll the hierarchy up on PASS only.** Nothing else transitions the parent Story (the milestone) or its Epic. On a **PASS** verdict only:
 
-1. **Check the children first.** Transition the gated milestone **Story** to a `done`-category status only if every Sub-task is now genuinely in the `done` category (cancel-named statuses count as resolved; the pre-merge status does not). If any Sub-task is still pre-merge or unverified, **defer the rollup**: transition nothing above the ticket level and report "Rollup deferred — {N} Sub-tasks awaiting merge. Re-run /tld-gate {milestoneId} once the PR merges." A deferred rollup is a normal outcome on the human-landed path, not a failure, and the gate still PASSes.
+1. **Check the children first.** Transition the gated milestone **Story** to a `done`-category status only if every Sub-task is now genuinely in the `done` category (cancel-named statuses count as resolved; the pre-merge status does not). If any Sub-task is still pre-merge or unverified, **defer the rollup**: transition nothing above the ticket level and report "Rollup deferred — {N} Sub-tasks awaiting merge. Re-run /tld-gate {milestoneId} once the PR merges." A deferred rollup is not a failure: the gate still PASSes.
 2. If the Story was transitioned and it has a parent **Epic** and every child Story of the Epic is now `done`, transition the **Epic** to `done` as well; otherwise leave the Epic alone. A deferred Story rollup defers the Epic with it.
 
-Use `listJiraIssueTransitions` → `transitionJiraIssue` (status changes are workflow transitions, not field writes). Only ascend — never transition sibling Stories or the Sub-tasks under another Story. On a **FAIL** verdict, transition nothing. Full procedure and guard rails: docs/JIRA.md § Hierarchy rollup.
+Use `listJiraIssueTransitions` → `transitionJiraIssue`. Only ascend — never transition sibling Stories or the Sub-tasks under another Story. On a **FAIL** verdict, transition nothing. Full procedure and guard rails: docs/JIRA.md § Hierarchy rollup.
 
 **Release boundary — the browser suite is not optional there.** A gate whose PASS would
-leave NO next milestone is a release boundary: every milestone in the project is resolved
-and the next thing that happens is a launch. Step 9 already computes that distinction to
-choose its closing block, so reuse it rather than adding anything a campaign has to
-configure.
+leave NO next milestone is a release boundary: the next thing that happens is a launch.
+Step 9 says how to find the next milestone.
 
 - If a release-boundary gate would otherwise PASS and the browser suite is recorded (step
   5a) as **Not run this cycle**, the verdict is **FAIL**. The fix action is: run the
@@ -244,7 +225,7 @@ Local database confirmed — Stack.Database: [value from campaign]
 [list each Order ticket with status: Done / Canceled / pre-merge / unresolved]
 
 ## Merge reconciliation
-[checked against origin/{default} at {short-sha}. Either "All [N] resolved tickets confirmed on {default}." or a table of rows: ticket · tracker status · on {default}? · evidence · action. 🚨 rows first, then ⚠️, then 📥, then ⏳. Never omit this section — a silent check reads like a clean one.]
+[checked against origin/{default} at {short-sha}. Either "All [N] resolved tickets confirmed on {default}." or a table of rows: ticket · tracker status · on {default}? · evidence · action. 🚨 rows first, then ⚠️, then 📥, then ⏳. Never omit this section.]
 
 ## Test Results
 [summary — X tests, all pass / N failures]
@@ -269,7 +250,7 @@ Local database confirmed — Stack.Database: [value from campaign]
 [PASS only: each 📥 ready-to-close ticket transitioned to Done here, with the evidence that confirmed it. Otherwise "none".]
 
 ## Hierarchy rollup
-[Jira + PASS only: "Story [KEY] → Done" plus the Epic outcome, e.g. "Epic [KEY] → Done (last Story closed)" or "Epic [KEY] left open (N of M Stories done)" or "no parent Epic". If deferred: "Deferred — N Sub-tasks awaiting merge. Re-run /tld-gate [milestoneId] once the PR merges." Otherwise: "n/a — Linear" or "n/a — gate did not pass".]
+[Jira + PASS only: "Story [KEY] → Done" plus the Epic outcome, e.g. "Epic [KEY] → Done (last Story closed)" or "Epic [KEY] left open (N of M Stories done)" or "no parent Epic". If deferred: step 8's "Rollup deferred" line. Otherwise: "n/a — Linear" or "n/a — gate did not pass".]
 
 ## Next Milestone
 [name of next milestone, or "All milestones complete"]
@@ -277,10 +258,10 @@ Local database confirmed — Stack.Database: [value from campaign]
 
 **On PASS** (a next milestone exists):
 
-Print this summary line immediately above the options block, using the gated milestone name, next milestone name, and first Order ticket ID of the next milestone:
+Print this summary immediately above the options block; the ticket is the next milestone's first Order ticket:
 
 ```
-Milestone [gated] complete. Next milestone [next]. First ticket [TICKET-ID]. Run /tld-setup [TICKET-ID].
+Milestone [gated milestone name] complete. Next milestone [next milestone name]. First ticket [TICKET-ID]. Run /tld-setup [TICKET-ID].
 Browser suite not run this cycle. Run it locally: [Test Commands.Browser]
 ```
 

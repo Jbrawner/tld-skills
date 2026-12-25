@@ -5,7 +5,7 @@
 //   node watch.mjs --dir <state folder>          watch until something needs the hub
 //   node watch.mjs --dir <state folder> --once   print what changed now, and count it as read
 //
-// Reads <dir>/watch.json (tld-hub/SKILL.md, "The watcher", lists its settings). Writes only
+// Reads <dir>/watch.json (tld-hub/start.md lists its settings). Writes only
 // watch-seen.json (what the hub has been told) and watch.pid in that folder.
 // Output: one change per line, "<EVENT>\t<lane or PR>\t<detail>".
 // Exit code: 0 something to read, 2 bad settings, 3 already running.

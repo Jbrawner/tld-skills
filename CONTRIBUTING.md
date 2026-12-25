@@ -62,9 +62,10 @@ When a long session is compacted, Claude Code keeps only the start of each skill
 
 | Rule | Why |
 |---|---|
-| `/tld-full-auto` stays under 20,000 characters, rules and stop conditions first | The part that is kept must be the part that stops a bad run |
+| `/tld-full-auto`, `/tld-hub`, `/tld-pr`, `/tld-gate` and `/release-qa` each stay under 20,000 characters, rules and stop conditions first | The part that is kept must be the part that stops a bad run |
 | The six ticket skills and `/tld-align` stay under 100,000 characters together | Past that, `/tld-full-auto` is the one that is dropped |
-| Steps only some tickets need go in a file under `docs/`, read when needed | `docs/TICKET_PICTURES.md` is the example |
+| Steps only some runs need go in a file, read when needed: under `docs/` when several skills read it, in the skill's own folder when only that skill does | `docs/TICKET_PICTURES.md` and `tld-hub/land.md` are the examples |
+| A skill that runs many times in one session keeps its text short | Every call loads the whole text again: one hub session loaded `/tld-hub` 108 times |
 | A description starts with what the skill does, in its first 28 characters | A long skill list is shortened to about that much for skills that are seldom used |
 
 The check script enforces the first two.

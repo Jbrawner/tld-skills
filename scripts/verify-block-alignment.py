@@ -11,7 +11,9 @@ Also enforces:
   - docs/SHARED_STEPS.md has the six parts skills name, and a skill whose parts
     table names the Local DB safety check also carries the Database guard.
   - No SKILL.md carries its own copy of a step that lives in SHARED_STEPS.md.
-  - The ticket skills fit in what Claude Code keeps after a compaction.
+  - The ticket skills, and the long skills whose ending matters, fit in what
+    Claude Code keeps after a compaction.
+  - /tld-hub has a file for each mode, and its SKILL.md names every one.
   - No SKILL.md lists a ticket's changes with a bare `git diff`, which misses new files.
   - No SKILL.md contains the OLD header `**Step completion check:**` or
     `### Step completion check`.
@@ -108,6 +110,8 @@ DB_PART = "5. Local DB safety check"
 # See CONTRIBUTING.md § How long a skill may be.
 KEPT_PER_SKILL = 20_000
 KEPT_IN_ALL = 100_000
+# The app puts a line with the skill's folder above the text, inside the same limit.
+HEADER = 100
 TICKET_SKILLS = [
     "tld-full-auto",
     "tld-setup",
@@ -117,32 +121,54 @@ TICKET_SKILLS = [
     "tld-run-test",
     "tld-align",
 ]
+# Skills whose rules or closing steps were lost in compactions, so each must fit whole.
+KEPT_WHOLE = ["tld-full-auto", "tld-hub", "tld-pr", "tld-gate", "release-qa"]
+
+# /tld-hub reads one of these when that mode runs; SKILL.md holds only the rules and the tick.
+HUB_FILES = [
+    "start.md", "checks.md", "relay.md", "land.md", "refill.md", "close.md", "post.md",
+    "scan.py", "watch.mjs",
+]
+
+
+def kept_size(name: str) -> int:
+    """Characters of a skill as the app keeps it: no frontmatter, plus the folder line."""
+    text = (REPO_ROOT / name / "SKILL.md").read_text(encoding="utf-8")
+    return HEADER + len(re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S))
 
 
 def check_sizes() -> tuple[list[str], str]:
-    """Return failures and a one-line summary of the ticket skills' sizes."""
-    kept = {}
-    for name in TICKET_SKILLS:
-        text = (REPO_ROOT / name / "SKILL.md").read_text(encoding="utf-8")
-        body = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S)
-        kept[name] = len(body)
-    total = sum(min(n, KEPT_PER_SKILL) for n in kept.values())
-    out = []
-    if kept["tld-full-auto"] > KEPT_PER_SKILL:
-        out.append(
-            f"tld-full-auto is {kept['tld-full-auto']:,} characters; "
-            f"past {KEPT_PER_SKILL:,} its ending is lost in a compaction"
-        )
+    """Return failures and a summary of the sizes that have a limit."""
+    total = sum(min(kept_size(n), KEPT_PER_SKILL) for n in TICKET_SKILLS)
+    whole = {name: kept_size(name) for name in KEPT_WHOLE}
+    out = [
+        f"{name} is {size:,} characters; past {KEPT_PER_SKILL:,} its ending is lost in a compaction"
+        for name, size in whole.items()
+        if size > KEPT_PER_SKILL
+    ]
     if total > KEPT_IN_ALL:
         out.append(
             f"the ticket skills are {total:,} characters together; "
             f"past {KEPT_IN_ALL:,} a compaction drops tld-full-auto"
         )
     line = (
-        f"  Ticket skills: {total:,} of {KEPT_IN_ALL:,} characters; "
-        f"tld-full-auto {kept['tld-full-auto']:,} of {KEPT_PER_SKILL:,}"
+        f"  Ticket skills: {total:,} of {KEPT_IN_ALL:,} characters\n"
+        f"  Kept whole, {KEPT_PER_SKILL:,} each: "
+        + ", ".join(f"{name} {size:,}" for name, size in whole.items())
     )
     return out, line
+
+
+def check_hub_files() -> list[str]:
+    """Return a failure for every /tld-hub file that is missing or that SKILL.md does not name."""
+    skill = (REPO_ROOT / "tld-hub" / "SKILL.md").read_text(encoding="utf-8")
+    out = []
+    for name in HUB_FILES:
+        if not (REPO_ROOT / "tld-hub" / name).is_file():
+            out.append(f"tld-hub/{name} is missing; a mode that reads it cannot run")
+        if name not in skill:
+            out.append(f"tld-hub/SKILL.md never names {name}")
+    return out
 
 
 def check_shared_steps(skill_files: list[Path]) -> list[str]:
@@ -313,6 +339,7 @@ def main() -> int:
                     )
 
     shared_failures = check_shared_steps(skill_files)
+    hub_failures = check_hub_files()
     size_failures, size_line = check_sizes()
 
     print("Canonical block alignment verification")
@@ -339,16 +366,22 @@ def main() -> int:
         for f in shared_failures:
             print(f"  {f}")
         print()
+    if hub_failures:
+        print("HUB-FILE FAILURES:")
+        for f in hub_failures:
+            print(f"  {f}")
+        print()
     if size_failures:
         print("SIZE FAILURES:")
         for f in size_failures:
             print(f"  {f}")
         print()
-    if drift_failures or banned_failures or shared_failures or size_failures:
+    if drift_failures or banned_failures or shared_failures or hub_failures or size_failures:
         print(
             f"FAIL: {len(drift_failures)} drift(s), "
             f"{len(banned_failures)} banned string(s), "
             f"{len(shared_failures)} shared-steps problem(s), "
+            f"{len(hub_failures)} hub-file problem(s), "
             f"{len(size_failures)} size problem(s)"
         )
         return 1
